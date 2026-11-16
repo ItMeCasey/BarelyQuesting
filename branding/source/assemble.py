@@ -2,7 +2,7 @@
 render_banners.py from SMWTI's. Run from the repository root: python branding/source/assemble.py"""
 from pathlib import Path
 
-SMWTI = Path(r"C:\Users\casey\Desktop\SMWTI\branding\source")
+SMWTI = Path(r"C:\Users\casey\Desktop\Minecraft Projects\SMWTI\branding\source")
 HERE = Path(__file__).resolve().parent
 
 src = (SMWTI / "banners.html").read_text(encoding="utf8")
