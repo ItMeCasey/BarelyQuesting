@@ -46,7 +46,7 @@ public final class QuestConfig {
                     VALUES.put(k.name(), b.define(k.name(), (String) k.def()));
                     break;
                 case CHOICE:
-                    VALUES.put(k.name(), b.defineInList(k.name(), (String) k.def(), k.choices()));
+                    VALUES.put(k.name(), b.defineInList(k.name(), (String) k.def(), new ArrayList<>(k.choices())));
                     break;
                 default:
                     VALUES.put(k.name(), b.defineListAllowEmpty(k.name(), (List<String>) k.def(), () -> "", o -> o instanceof String));

@@ -4,6 +4,9 @@ Updated: 2026-11-14
 Summary: Barely Questing 2026.11.9 (committed locally, not pushed; 2026.11.8 is released) builds for all ten Forge and NeoForge targets; every build passed unit tests, the headless server self test and a real-client tour, with deeper checks (editor, teams, tasks in a live world, viewers, ModJS 2026.11.31, KubeJS reload, real FTB Quests and Better Questing books) listed per step; open: CurseForge approval.
 Spend: none
 
+## Fixes
+- [ ] 2026.12.1: NeoForge startup crash on a missing client config value, released (NeoForge builds and Forge 1.20.1) (w:2)
+
 ## Foundation
 - [x] DESIGN_BRIEF.md and PLAN.md written (w:2)
 - [x] Repository, ten Gradle modules, shared common/ and version-<mc> layout (w:3)

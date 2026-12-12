@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.1 (NeoForge builds and Forge 1.20.1)
+
+- Fixed: the game crashed during startup with a `NullPointerException` in "Config loading" when `config/barelyquesting-client.toml` did not exist yet (a fresh NeoForge install) or had no `view` value. This affected every NeoForge build of 2026.11.9, and Forge 1.20.1 on older Forge 47 releases.
+- The other four Forge builds (1.21.1, 26.1.2, 26.2, 26.3) are unchanged and stay at 2026.11.9.
+
 ## 2026.11.9
 
 - Settings are now standard config files: `config/barelyquesting-common.toml` (server and singleplayer: `editing`, `creative_edits`, `editors`, `give_book_on_join`, `open_book_on_join`) and `config/barelyquesting-client.toml` (`hud_tracker`, `theme`, `view`, `last_chapter`, `pinned_quests`), with a comment on every value. NeoForge shows them in the in-game config screen. On NeoForge 26.3 the common file is `barelyquesting-startup.toml`. The quest book itself (`book.json`, `chapters/*.json`) is unchanged data.
