@@ -8,6 +8,10 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
+      only:
+        description: Upload only these layers, comma separated (blank uploads every layer at the version)
+        type: string
+        default: ''
       release_type:
         description: CurseForge release type
         type: choice
@@ -90,13 +94,7 @@ jobs:
           else
             version=$(grep -h '^mod_version=' forge-*/gradle.properties neoforge-*/gradle.properties | sed 's/^mod_version=//' | sort -V | tail -n 1)
           fi
-          matching=0
-          for mc in 1.20.1 1.21.1 26.1.2 26.2 26.3; do
-            f=$(grep -h '^mod_version=' forge-$mc/gradle.properties | sed 's/^mod_version=//')
-            n=$(grep -h '^mod_version=' neoforge-$mc/gradle.properties | sed 's/^mod_version=//')
-            if [ "$f" = "$version" ] && [ "$n" = "$version" ]; then matching=$((matching+1)); else echo "Minecraft $mc is at forge=$f neoforge=$n, not $version: it will not be published"; fi
-          done
-          if [ "$matching" -eq 0 ]; then echo "No Minecraft version has both modules at $version"; exit 1; fi
+          if ! grep -qxF "mod_version=$version" forge-*/gradle.properties neoforge-*/gradle.properties; then echo "No module has mod_version $version"; exit 1; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Package
@@ -140,10 +138,12 @@ jobs:
         if: inputs.dry_run
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          ONLY: ${{ inputs.only }}
         run: |
           python3 .github/scripts/publish_curseforge.py \
             --jars dist \
             --version "${{ steps.version.outputs.version }}" \
+            --only "${ONLY}" \
             --changelog-file notes.md \
             --release-type "${{ inputs.release_type || 'beta' }}" \
             --dry-run
@@ -152,10 +152,12 @@ jobs:
         if: (github.ref_type == 'tag' || inputs.publish) && !inputs.dry_run
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          ONLY: ${{ inputs.only }}
         run: |
           python3 .github/scripts/publish_curseforge.py \
             --jars dist \
             --version "${{ steps.version.outputs.version }}" \
+            --only "${ONLY}" \
             --changelog-file notes.md \
             --release-type "${{ inputs.release_type || 'beta' }}"
 

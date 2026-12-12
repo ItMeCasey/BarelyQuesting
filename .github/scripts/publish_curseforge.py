@@ -33,8 +33,6 @@ MINECRAFT = {
     "26.3": "Java 25",
 }
 LOADERS = ("Forge", "NeoForge")
-# Minecraft versions where each loader has its own jar instead of one combined jar.
-SEPARATE = tuple(MINECRAFT)
 RELEASE_TYPES = ("alpha", "beta", "release")
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,25 +47,31 @@ def module_versions():
     return found
 
 
-def builds_at(version):
-    """The Minecraft versions whose Forge and NeoForge layers both carry this mod_version.
+def builds_at(version, only=()):
+    """The (Minecraft version, loader) builds whose own layer carries this mod_version, limited to the layers in ``only`` if given.
 
     A release only uploads those: a layer that was not bumped to the tag's version is left out and named in the log, so a tag can
     never publish an older build under a newer version number.
     """
+    unknown = set(only) - {f"{loader.lower()}-{mc}" for mc in MINECRAFT for loader in LOADERS}
+    if unknown:
+        sys.exit(f"--only names unknown layers: {sorted(unknown)}")
     ready = []
     for minecraft in MINECRAFT:
-        carried = set()
-        for loader in ("forge", "neoforge"):
-            props = ROOT / f"{loader}-{minecraft}" / "gradle.properties"
+        for loader in LOADERS:
+            layer = f"{loader.lower()}-{minecraft}"
+            carried = None
+            props = ROOT / layer / "gradle.properties"
             if props.is_file():
                 for line in props.read_text(encoding="utf-8").splitlines():
                     if line.startswith("mod_version="):
-                        carried.add(line.split("=", 1)[1].strip())
-        if carried == {version}:
-            ready.append(minecraft)
-        else:
-            print(f"skipping Minecraft {minecraft}: its layers carry {sorted(carried) or 'no version'}, not {version}")
+                        carried = line.split("=", 1)[1].strip()
+            if only and layer not in only:
+                print(f"skipping {layer}: not in --only")
+            elif carried == version:
+                ready.append((minecraft, loader))
+            else:
+                print(f"skipping {layer}: it carries {carried or 'no version'}, not {version}")
     return ready
 
 
@@ -125,6 +129,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jars", type=Path)
     parser.add_argument("--version")
+    parser.add_argument("--only", default="", help="comma-separated layers to upload, for example neoforge-26.3 (default: all at --version)")
     parser.add_argument("--changelog-file", type=Path)
     parser.add_argument("--release-type", default="beta", choices=RELEASE_TYPES)
     parser.add_argument("--dry-run", action="store_true", help="resolve everything and show the plan without uploading")
@@ -137,38 +142,30 @@ def main():
         return
     if not (args.jars and args.version and args.changelog_file):
         parser.error("--jars, --version and --changelog-file are required")
-    builds = builds_at(args.version)
+    only = [layer.strip() for layer in args.only.split(",") if layer.strip()]
+    builds = builds_at(args.version, only)
     if not builds:
-        sys.exit(f"No Minecraft version has both layers at mod_version {args.version}")
+        sys.exit(f"No layer has mod_version {args.version}")
 
     versions = request(f"{API}/game/versions")
     changelog = args.changelog_file.read_text(encoding="utf-8")
     plan = []
-    for minecraft, java in MINECRAFT.items():
-        if minecraft not in builds:
-            continue
-        if minecraft in SEPARATE:
-            jars = [(args.jars / f"barelyquesting-{loader.lower()}-mc{minecraft}-{args.version}.jar", [loader]) for loader in LOADERS]
-        else:
-            jars = [(args.jars / f"barelyquesting-mc{minecraft}-{args.version}.jar", list(LOADERS))]
-        for jar, loaders in jars:
-            if not jar.is_file():
-                sys.exit(f"Missing jar {jar}")
-            inside = jar_versions(jar)
-            wanted = {"META-INF/mods.toml"} if len(loaders) == 1 and loaders[0] == "Forge" else (
-                {"META-INF/neoforge.mods.toml"} if len(loaders) == 1 else {"META-INF/mods.toml", "META-INF/neoforge.mods.toml"})
-            if minecraft == "1.20.1":
-                wanted = {"META-INF/mods.toml"}  # NeoForge 1.20.1 still reads mods.toml
-            if set(inside) != wanted or set(inside.values()) != {args.version}:
-                sys.exit(f"{jar.name} does not carry version {args.version} in its loader metadata: {inside}")
-            ids = [resolve(versions, minecraft), *(resolve(versions, loader) for loader in loaders),
-                   resolve(versions, "Client"), resolve(versions, "Server")]
-            try:
-                ids.append(resolve(versions, java))
-            except SystemExit:
-                print(f"note: CurseForge has no '{java}', uploading {minecraft} without a Java version")
-            label = f" {loaders[0]}" if len(loaders) == 1 else ""
-            plan.append((jar, ids, f"Barely Questing {args.version} (Minecraft {minecraft}{label})"))
+    for minecraft, loader in builds:
+        java = MINECRAFT[minecraft]
+        jar = args.jars / f"barelyquesting-{loader.lower()}-mc{minecraft}-{args.version}.jar"
+        if not jar.is_file():
+            sys.exit(f"Missing jar {jar}")
+        inside = jar_versions(jar)
+        # NeoForge 1.20.1 still reads mods.toml
+        wanted = "META-INF/mods.toml" if loader == "Forge" or minecraft == "1.20.1" else "META-INF/neoforge.mods.toml"
+        if inside != {wanted: args.version}:
+            sys.exit(f"{jar.name} does not carry version {args.version} in its loader metadata: {inside}")
+        ids = [resolve(versions, minecraft), resolve(versions, loader), resolve(versions, "Client"), resolve(versions, "Server")]
+        try:
+            ids.append(resolve(versions, java))
+        except SystemExit:
+            print(f"note: CurseForge has no '{java}', uploading {minecraft} without a Java version")
+        plan.append((jar, ids, f"Barely Questing {args.version} (Minecraft {minecraft} {loader})"))
 
     for jar, ids, title in plan:
         print(f"{title}: {jar.name} ({jar.stat().st_size // 1024} KiB) game version ids {ids}, {args.release_type}")
