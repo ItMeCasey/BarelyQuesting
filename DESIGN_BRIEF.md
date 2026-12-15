@@ -36,10 +36,10 @@ Resource-pack themes: JSON plus textures define colors, fonts, panel and node sp
 JSON files per chapter under `config/barelyquesting/` (readable, diff-friendly, hand-editable, git-friendly), plus a small metadata file. Per-world progress data separate from the quest definitions.
 
 ## Scripting (ModJS and KubeJS)
-Full support, both as optional soft dependencies: scripts can create quests and chapters, register custom task and reward types, listen to events (quest started, completed, claimed, task progressed) and complete quests. ModJS is our own mod (`C:\Users\casey\Desktop\ModJS`, wiki at itmecasey.com/wiki/modjs): follow its extension pattern; KubeJS through its public API. The mod must work without either installed.
+Full support, both as optional soft dependencies: scripts can create quests and chapters, register custom task and reward types, listen to events (quest started, completed, claimed, task progressed) and complete quests. ModJS is our own mod (`%USERPROFILE%\Desktop\ModJS`, wiki at itmecasey.com/wiki/modjs): follow its extension pattern; KubeJS through its public API. The mod must work without either installed.
 
 ## Recipe viewers
-Click any quest item to open recipe and usage pages in BEI/JEI/EMI/REI (soft dependencies, per-build availability as in `Mod-Playbook/market-research`). BEI is ours (`C:\Users\casey\Desktop\BEI`, `bei-api` on the private Maven). Optional: a button in the viewer to open the quest for an item.
+Click any quest item to open recipe and usage pages in BEI/JEI/EMI/REI (soft dependencies, per-build availability as in `Mod-Playbook/market-research`). BEI is ours (`H:\Minecraft Projects\BEI`, `bei-api` on the private Maven). Optional: a button in the viewer to open the quest for an item.
 
 ## Player UI
 Keybind (default J) opens the book; an optional craftable quest book item opens it too; HUD tracker for pinned quests with progress; toasts and sounds (themeable); `/barelyquesting` commands (open, reset, complete, edit, import).
