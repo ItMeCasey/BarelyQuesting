@@ -1,0 +1,16 @@
+{
+  "id": "barelyquesting",
+  "name": "Barely Questing",
+  "curseforge": {
+    "project_id": 1794334
+  },
+  "selftest": {
+    "task": "runServer",
+    "args": [
+      "-PdevTools"
+    ],
+    "env": {
+      "BARELYQUESTING_SELFTEST": "1"
+    }
+  }
+}
