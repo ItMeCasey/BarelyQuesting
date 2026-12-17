@@ -1,41 +1,44 @@
 ![Barely Questing](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/banner.png)
 
-[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/a2NGBvfzsv) [![Wiki](https://img.shields.io/badge/Wiki-Read-2ea44f)](https://itmecasey.com/wiki/barelyquesting/)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/a2NGBvfzsv) [![Wiki](https://img.shields.io/badge/Wiki-Read-2ea44f)](https://itmecasey.com/wiki/barelyquesting/) [![GitHub](https://img.shields.io/badge/GitHub-Source-181717?logo=github&logoColor=white)](https://github.com/ItMeCasey/BarelyQuesting)
 
-**An in-game quest book for Forge and NeoForge: a node graph or a list, tasks and rewards, teams, themes, an editor and scripting.**
+**An in-game quest book for your modpack, edited entirely in game.**
 
-Barely Questing gives your pack a guide. Quests sit in chapters, and every chapter can be read as a pannable node graph with dependency lines or as a checklist. Players claim rewards in the book, play solo or share progress in a team, and pick a look from the resource-pack themes. Pack makers edit the whole book in game, import an existing FTB Quests or Better Questing book once, or build quests with ModJS and KubeJS scripts.
-
-Docs: [itmecasey.com/wiki/barelyquesting](https://itmecasey.com/wiki/barelyquesting/)
+Read a chapter as a node graph with dependency lines or as a checklist, claim rewards from the book, and play solo or share progress with a team.
 
 ![Features](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/h_features.png)
 
-- **Two views, one book:** a node graph (pan, zoom, dependency lines) and a list grouped by status with search.
-- **Tasks:** items (hold or hand in, tags and item data), craft, obtain, kill, advancement, statistic, location, dimension, biome, structure, checkmark and scripted.
-- **Rewards:** items, XP and commands, claimed in the book, for the player or once for the whole team.
-- **Teams:** per-player progress by default; players create, invite, join and leave teams that share progress. The server owns everything.
-- **Locks:** other quests, a time window or a script condition.
-- **Player extras:** J opens the book, a HUD tracker follows pinned quests, themed toasts and sounds, and `/barelyquesting` commands.
-- **Recipe viewers:** click a quest item for its recipes (left) or uses (right) in JEI, REI, EMI or BEI.
-
-![Themes](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/h_themes.png)
-
-A theme is a JSON file and some textures in a resource pack: colors, nine-slice panels, buttons and node sprites, a font and sounds. F3+T reloads it. Default and Parchment ship with the mod, and anyone can add more.
+- **Tasks:** items, craft, kill, advancement, location, dimension, biome, structure and more.
+- **Rewards:** items, XP and commands, per player or once for the team.
+- **Teams** that share progress.
+- **Locks** by other quests, a time window or a script.
+- **A HUD tracker** for pinned quests. Press J to open the book.
 
 ![The editor](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/h_editor.png)
 
-Turn on Edit in the book (operators, creative players and names on the editor list): drag nodes, add and link quests, edit every field with an item picker, undo and redo. Changes reach everyone online at once and are saved as readable JSON under `config/barelyquesting/`, one file per chapter, so they diff and hand-edit well. `/barelyquesting import` converts an FTB Quests folder or a Better Questing `DefaultQuests` folder.
+Turn on Edit in the book to drag nodes, link quests and edit every field, with undo and redo. Changes reach everyone online at once and are saved as readable JSON. You can import an existing FTB Quests or Better Questing book.
+
+![Themes](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/h_themes.png)
+
+A theme is a resource pack: colors, panels, buttons, node art, a font and sounds. Default and Parchment are included.
 
 ![Scripting](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/h_scripting.png)
 
-With ModJS or KubeJS installed, scripts get a `BarelyQuesting` object: create chapters and quests, register task, reward and lock types, listen for `questStarted`, `taskProgressed`, `questCompleted` and `questClaimed`, and complete quests. Neither is required.
+ModJS and KubeJS scripts can create chapters and quests, add task, reward and lock types, and react to quest events.
+
+![Compatibility](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/h_compat.png)
+
+- JEI, REI, EMI and BEI: click a quest item for its recipes or uses
+- ModJS and KubeJS
 
 ![FAQ](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/h_faq.png)
 
-**Does it need FTB Quests or Better Questing?** No. It can import their books once and has no runtime link to them.
+**Does it need FTB Quests or Better Questing?** No. It can import their books once.
 
-**Can a pack lock the book?** Yes: `editing = false` in `config/barelyquesting-common.toml` hides the Edit button and refuses edits for everyone. `give_book_on_join` and `open_book_on_join` in the same file give or open the book on a player's first join.
+**Can a pack lock the book?** Yes, with `editing = false` in the config.
 
-**Where are my quests?** `config/barelyquesting/book.json` and `config/barelyquesting/chapters/*.json`. Progress is saved with the world.
+**Can I use it in my modpack?** Yes.
 
-**Source and issues:** [github.com/ItMeCasey/BarelyQuesting](https://github.com/ItMeCasey/BarelyQuesting)
+![More Barely mods](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/h_more.png)
+
+<a href="https://www.curseforge.com/minecraft/mc-mods/barely-prospecting"><img src="https://raw.githubusercontent.com/ItMeCasey/BarelyProspecting/main/branding/thumbnail/thumbnail.png" alt="Barely Prospecting" width="230"></a>&nbsp;&nbsp;&nbsp;<a href="https://www.curseforge.com/minecraft/mc-mods/barely-tinkered"><img src="https://raw.githubusercontent.com/ItMeCasey/BarelyTinkered/main/branding/thumbnail/thumbnail.png" alt="Barely Tinkered" width="230"></a>&nbsp;&nbsp;&nbsp;<a href="https://www.curseforge.com/minecraft/mc-mods/barely-gravestone"><img src="https://raw.githubusercontent.com/ItMeCasey/BarelyGravestone/main/branding/thumbnail/thumbnail.png" alt="Barely Gravestone" width="230"></a>
