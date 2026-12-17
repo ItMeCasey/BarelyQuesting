@@ -234,11 +234,7 @@ const ASSETS = {
     r.append(iconImg(104));
     r.append(el("div", {style: "display:flex;flex-direction:column;align-items:flex-start;gap:11px;flex:1"},
       half(pixelText("Barely Questing", 7)),
-      el("div", {class: "tag", style: "font-size:16px"}, "A quest book in your game. ", el("b", {}, "Graph, list, teams, themes.")),
-      el("div", {class: "meta", style: "gap:6px"},
-        el("span", {class: "pill on", style: "font-size:11px;padding:3px 9px"}, "Forge + NeoForge"),
-        el("span", {class: "pill", style: "font-size:11px;padding:3px 9px"}, "In-game editor"),
-        el("span", {class: "pill", style: "font-size:11px;padding:3px 9px"}, "ModJS + KubeJS"))));
+      el("div", {class: "tag", style: "font-size:21px"}, "A quest book in your game. ", el("b", {}, "Graph, list, teams, themes."))));
     const g = graph(DEMO, DEMO_LINES, 52); g.style.cssText += ";zoom:.5;transform:rotate(-2deg)"; r.append(g);
   }],
   themes_strip: [800, 150, (r) => {
@@ -252,7 +248,7 @@ const ASSETS = {
     r.style.cssText += "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center";
     r.append(iconImg(220));
     r.append(pixelText("Barely Questing", 7));
-    r.append(el("div", {class: "tag"}, "An in-game quest book for Forge and NeoForge."));
+    r.append(el("div", {class: "tag"}, "An in-game quest book."));
   }],
   themes: [1920, 1080, (r) => {
     r.style.cssText += "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:60px";
@@ -272,7 +268,7 @@ const ASSETS = {
     const g = graph(DEMO, DEMO_LINES, 84); g.style.cssText += ";zoom:1.25"; row.append(g);
     const q = questPanel(); q.style.cssText += ";zoom:1.35"; row.append(q);
     r.append(row);
-    r.append(el("div", {class: "meta"}, ...["Item, kill, craft, location tasks", "Teams", "Themes", "In-game editor", "ModJS and KubeJS", "Recipe viewer clicks", "MIT license"]
+    r.append(el("div", {class: "meta"}, ...["Item, kill, craft, location tasks", "Teams", "Themes", "In-game editor", "ModJS and KubeJS", "Recipe viewer clicks"]
       .map((t, i) => el("span", {class: "pill" + (i === 0 ? " on" : ""), style: "font-size:24px"}, t))));
   }],
 };
