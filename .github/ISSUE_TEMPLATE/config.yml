@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: No GitHub account? Report on Discord
+    url: https://discord.gg/a2NGBvfzsv
+    about: Post it in the mod's Discord channels instead.
   - name: How Barely Questing works and what it covers
     url: https://itmecasey.com/wiki/barelyquesting/
     about: Quests, tasks, rewards, teams, themes, the editor and scripting. Read this first.

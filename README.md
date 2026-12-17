@@ -1,5 +1,7 @@
 # Barely Questing
 
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/a2NGBvfzsv) [![Wiki](https://img.shields.io/badge/Wiki-Read-2ea44f)](https://itmecasey.com/wiki/barelyquesting/)
+
 ![Barely Questing](branding/banners/banner.png)
 
 An in-game quest book for Minecraft, in the Barely family. Chapters of quests, shown as a pannable node graph or as a list, with tasks, rewards, teams, resource-pack themes, an in-game editor, importers for FTB Quests and Better Questing, and scripting through ModJS and KubeJS.
