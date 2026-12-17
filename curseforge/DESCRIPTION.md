@@ -1,5 +1,7 @@
 ![Barely Questing](https://raw.githubusercontent.com/ItMeCasey/BarelyQuesting/main/branding/banners/banner.png)
 
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/a2NGBvfzsv) [![Wiki](https://img.shields.io/badge/Wiki-Read-2ea44f)](https://itmecasey.com/wiki/barelyquesting/)
+
 **An in-game quest book for Forge and NeoForge: a node graph or a list, tasks and rewards, teams, themes, an editor and scripting.**
 
 Barely Questing gives your pack a guide. Quests sit in chapters, and every chapter can be read as a pannable node graph with dependency lines or as a checklist. Players claim rewards in the book, play solo or share progress in a team, and pick a look from the resource-pack themes. Pack makers edit the whole book in game, import an existing FTB Quests or Better Questing book once, or build quests with ModJS and KubeJS scripts.
