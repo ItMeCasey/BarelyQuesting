@@ -1,0 +1,46 @@
+folder: BarelyQuesting
+name: Barely Questing
+discord: https://discord.gg/a2NGBvfzsv
+wiki: https://itmecasey.com/wiki/barelyquesting/
+summary: An in-game quest book for your modpack, edited entirely in game.
+intro: Read a chapter as a node graph with dependency lines or as a checklist, claim rewards from the book, and play solo or share progress
+  with a team.
+sections:
+- header: features
+  title: Features
+  text: '- **Tasks:** items, craft, kill, advancement, location, dimension, biome, structure and more.
+
+    - **Rewards:** items, XP and commands, per player or once for the team.
+
+    - **Teams** that share progress.
+
+    - **Locks** by other quests, a time window or a script.
+
+    - **A HUD tracker** for pinned quests. Press J to open the book.'
+- header: editor
+  title: The editor
+  text: Turn on Edit in the book to drag nodes, link quests and edit every field, with undo and redo. Changes reach everyone online
+    at once and are saved as readable JSON. You can import an existing FTB Quests or Better Questing book.
+- header: themes
+  title: Themes
+  text: 'A theme is a resource pack: colors, panels, buttons, node art, a font and sounds. Default and Parchment are included.'
+- header: scripting
+  title: Scripting
+  text: ModJS and KubeJS scripts can create chapters and quests, add task, reward and lock types, and react to quest events.
+- header: compat
+  title: Compatibility
+  text: '- JEI, REI, EMI and BEI: click a quest item for its recipes or uses
+
+    - ModJS and KubeJS'
+faq:
+- - Does it need FTB Quests or Better Questing?
+  - No. It can import their books once.
+- - Can a pack lock the book?
+  - Yes, with `editing = false` in the config.
+- - Can I use it in my modpack?
+  - Yes.
+series: Barely
+related:
+- BarelyProspecting
+- BarelyTinkered
+- BarelyGravestone
