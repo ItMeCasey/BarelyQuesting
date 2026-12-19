@@ -67,3 +67,6 @@ Spend: none
 - [x] ModJS bridge reviewed against ModJS 2026.11.38 (ExtraBindings.register / BindingProvider unchanged); client scripts no longer get the BarelyQuesting global, unit test added (w:1)
 - [x] Settings in the loader's standard config files: barelyquesting-common.toml (barelyquesting-startup.toml on NeoForge 26.3) and barelyquesting-client.toml, built from one key list (ConfigKeys), NeoForge in-game config screen; old book.json and client.json settings migrated to the toml with a .back copy of the old file; 17 unit tests with real files from 2026.11.1 and 2026.11.7; real clients on NeoForge 1.21.1 and Forge 1.21.1 migrated the dev config and loaded the toml (w:4)
 - [ ] 2026.11.9 on the other eight builds: shared code and all nine loader config classes compile; real-client checks ran on NeoForge 1.21.1 and Forge 1.21.1 only; the NeoForge config screen was compiled but not opened; CI builds the rest (w:1)
+
+## Gallery
+- [x] CurseForge gallery sheets: four 1600x900 sheets in gallery/ (quest graph and list, parchment theme, quest editor and item picker, team and themes), built from a clean NeoForge 26.3 tour and uploaded to the CurseForge Media tab (w:2)
