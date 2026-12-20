@@ -162,7 +162,7 @@ public final class TaskTypes {
         }
     }
 
-    /** Obtain: any way of getting the item counts (picking up or crafting), and it is not consumed. */
+    /** Obtain: any way of getting the item counts (picking up, crafting, or holding in inventory), and it is not consumed. */
     private static final class ObtainTask extends EventItemTask {
         ObtainTask() {
             super("obtain", "pickup");
@@ -171,6 +171,16 @@ public final class TaskTypes {
         @Override
         boolean accepts(String eventKind) {
             return eventKind.equals("pickup") || eventKind.equals("craft");
+        }
+
+        @Override
+        public boolean polled() {
+            return true;
+        }
+
+        @Override
+        public long poll(Def t, PlayerView p, long current) {
+            return Math.max(current, Math.min(target(t), p.countItems(itemOf(t))));
         }
 
         @Override

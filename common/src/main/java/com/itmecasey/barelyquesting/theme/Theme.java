@@ -81,6 +81,8 @@ public final class Theme {
     public String author = "";
     public String font = "";
     public int nodeSize = 26;
+    /** Spacing of the line grid behind the quest graph, in graph cells (one cell is one step of a quest's x or y). Used when the color `grid` has any alpha. */
+    public int gridCells = 2;
     private final Map<String, Integer> colors = new HashMap<>();
     private final Map<String, Sprite> sprites = new HashMap<>();
     private final Map<String, String> sounds = new HashMap<>();
@@ -120,6 +122,7 @@ public final class Theme {
         t.color("node_selected", 0xFFFFFFFF);
         t.color("danger", 0xFFE05252);
         t.color("success", 0xFF4FC36B);
+        t.color("grid", 0x00000000);
         t.sounds.put("click", "minecraft:ui.button.click");
         t.sounds.put("complete", "minecraft:entity.player.levelup");
         t.sounds.put("claim", "minecraft:entity.experience_orb.pickup");
@@ -156,6 +159,7 @@ public final class Theme {
         t.author = Json.str(o, "author", "");
         t.font = Json.str(o, "font", "");
         t.nodeSize = Math.max(16, Math.min(48, Json.integer(o, "node_size", 26)));
+        t.gridCells = Math.max(1, Math.min(8, Json.integer(o, "grid_cells", 2)));
         JsonObject colors = Json.obj(o, "colors");
         if (colors != null) {
             for (Map.Entry<String, JsonElement> e : colors.entrySet()) {

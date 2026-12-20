@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.12.2
+
+- Fixed: off-chapter dependency lines are no longer drawn to empty grid positions ([#17](https://github.com/ItMeCasey/BarelyQuesting/issues/17)). Added optional theme `grid` color and `grid_cells` spacing.
+- Added: clickable cross-chapter link markers (`node_link` sprite with hexagonal fallback) showing the linked chapter's icon next to quests with off-chapter dependencies; clicking jumps to that chapter, centers the quest, and flashes it ([#19](https://github.com/ItMeCasey/BarelyQuesting/issues/19)).
+- Added: pulsing star indicator on chapter/category buttons when any completed quest in that chapter has unclaimed rewards ([#52](https://github.com/ItMeCasey/BarelyQuesting/issues/52)).
+- Added: fullscreen toggle button (`[]`) next to `X` in the book header, saved via the `fullscreen` client setting ([#18](https://github.com/ItMeCasey/BarelyQuesting/issues/18)).
+- Fixed: `obtain` tasks now poll the player's inventory so items inserted directly into inventory (e.g. from casting trays) complete quests automatically ([#72](https://github.com/ItMeCasey/BarelyQuesting/issues/72)).
+- Added: book-level `"Claim all"` button in the header with a single `C_CLAIM_ALL` packet that claims all unclaimed rewards across completed quests and reports the count; renamed the per-quest button to `"Claim rewards"` ([#34](https://github.com/ItMeCasey/BarelyQuesting/issues/34)).
+- Added: chapter HUD tracking via the `"Track"` header toggle and `tracked_chapter` client setting; shows next available quests ordered by depth and position with wrapped descriptions, clearing automatically when the chapter is finished ([#22](https://github.com/ItMeCasey/BarelyQuesting/issues/22)).
+
 ## 2026.12.1 (NeoForge builds and Forge 1.20.1)
 
 - Fixed: the game crashed during startup with a `NullPointerException` in "Config loading" when `config/barelyquesting-client.toml` did not exist yet (a fresh NeoForge install) or had no `view` value. This affected every NeoForge build of 2026.11.9, and Forge 1.20.1 on older Forge 47 releases.

@@ -72,6 +72,8 @@ public final class ClientState {
     // settings (the client toml, through core.config.Settings)
     public String view = "graph";
     public String lastChapter = "";
+    public boolean fullscreen;
+    public String trackedChapter = "";
     public boolean hud = true;
     public final Set<String> pinned = new LinkedHashSet<>();
 
@@ -270,6 +272,11 @@ public final class ClientState {
         playSound("claim");
     }
 
+    public void claimAll() {
+        send(new Wire.Out(Msg.C_CLAIM_ALL).done());
+        playSound("claim");
+    }
+
     public void submit(Quest q, Def task) {
         send(new Wire.Out(Msg.C_SUBMIT).str(q.id).str(task.id).done());
     }
@@ -318,6 +325,8 @@ public final class ClientState {
     public void loadSettings() {
         view = Settings.str("view");
         lastChapter = Settings.str("last_chapter");
+        fullscreen = Settings.bool("fullscreen");
+        trackedChapter = Settings.str("tracked_chapter");
         hud = Settings.bool("hud_tracker");
         String theme = Settings.str("theme");
         if (!theme.isEmpty()) {
@@ -332,6 +341,8 @@ public final class ClientState {
         java.util.Map<String, Object> changes = new java.util.LinkedHashMap<>();
         changes.put("view", view);
         changes.put("last_chapter", lastChapter);
+        changes.put("fullscreen", fullscreen);
+        changes.put("tracked_chapter", trackedChapter);
         changes.put("hud_tracker", hud);
         changes.put("theme", ThemeManager.selectedId());
         changes.put("pinned_quests", new ArrayList<>(pinned));

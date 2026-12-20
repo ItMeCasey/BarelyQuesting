@@ -307,6 +307,15 @@ public final class QuestServer implements QuestEngine.Listener {
                     }
                     break;
                 }
+                case Msg.C_CLAIM_ALL: {
+                    int n = engine.claimAll(sender);
+                    if (n == 0) {
+                        result(sender, "error", "Nothing to claim");
+                    } else {
+                        result(sender, "info", "Claimed " + n + (n == 1 ? " reward" : " rewards"));
+                    }
+                    break;
+                }
                 case Msg.C_SUBMIT: {
                     int n = engine.submit(sender, in.str(), in.str());
                     if (n == 0) {

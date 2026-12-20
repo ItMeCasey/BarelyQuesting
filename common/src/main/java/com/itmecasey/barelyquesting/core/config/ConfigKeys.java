@@ -39,6 +39,10 @@ public final class ConfigKeys {
                 "How a chapter is shown: as a node graph or as a list.");
         add("last_chapter", Side.CLIENT, Type.STRING, "",
                 "The chapter the book was last open on; the book reopens there.");
+        add("fullscreen", Side.CLIENT, Type.BOOL, false,
+                "Open the quest book filling the whole screen (zero margin).");
+        add("tracked_chapter", Side.CLIENT, Type.STRING, "",
+                "Chapter id tracked on the HUD overlay; empty disables chapter tracking.");
         add("pinned_quests", Side.CLIENT, Type.LIST, List.<String>of(),
                 "Quest ids pinned to the HUD tracker.");
     }

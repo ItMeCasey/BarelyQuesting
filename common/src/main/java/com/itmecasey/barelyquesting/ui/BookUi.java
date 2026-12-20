@@ -140,8 +140,8 @@ public final class BookUi {
         }
         int sw = g.width();
         int sh = g.height();
-        bx = Math.max(6, sw / 40);
-        by = Math.max(6, sh / 30);
+        bx = st.fullscreen ? 0 : Math.max(6, sw / 40);
+        by = st.fullscreen ? 0 : Math.max(6, sh / 30);
         bw = sw - bx * 2;
         bh = sh - by * 2;
         g.fill(0, 0, sw, sh, th.color("background"));
@@ -199,10 +199,34 @@ public final class BookUi {
         int h = HEADER - 8;
         x -= 18;
         ui.button("X", x, y, 18, h, true, () -> closeRequested = true);
+        x -= 20;
+        ui.toggle("[]", x, y, 18, h, st.fullscreen, () -> {
+            st.fullscreen = !st.fullscreen;
+            st.saveSettings();
+        });
+        if (ui.hover(x, y, 18, h)) {
+            g.tooltip(java.util.List.of(st.fullscreen ? "Exit fullscreen" : "Fullscreen"), ui.mx, ui.my);
+        }
         x -= 52;
         ui.button("Themes", x, y, 50, h, true, () -> open(new Modals.ThemePick()));
         x -= 44;
         ui.button("Team", x, y, 42, h, true, () -> open(new Modals.TeamPanel()));
+        Chapter curChapter = chapter();
+        if (curChapter != null) {
+            boolean isTracked = curChapter.id.equals(st.trackedChapter);
+            x -= 42;
+            ui.toggle("Track", x, y, 40, h, isTracked, () -> {
+                st.trackedChapter = isTracked ? "" : curChapter.id;
+                st.saveSettings();
+            });
+            if (ui.hover(x, y, 40, h)) {
+                g.tooltip(java.util.List.of(isTracked ? "Stop tracking chapter on HUD" : "Track chapter on HUD"), ui.mx, ui.my);
+            }
+        }
+        if (hasAnyClaimable()) {
+            x -= 54;
+            ui.button("Claim all", x, y, 52, h, true, st::claimAll);
+        }
         if (st.canEdit) {
             x -= 44;
             ui.toggle("Edit", x, y, 42, h, editing, () -> {
@@ -230,6 +254,19 @@ public final class BookUi {
         return c;
     }
 
+    private boolean hasAnyClaimable() {
+        for (Quest q : st.book.allQuests()) {
+            if (st.status(q) == Status.COMPLETE) {
+                for (com.itmecasey.barelyquesting.core.model.Def r : q.rewards) {
+                    if (!st.isClaimed(q, r)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private void sidebar(Gfx g, Theme th) {
         int x = bx + 3;
         int y = mainY;
@@ -243,6 +280,7 @@ public final class BookUi {
             boolean sel = c.id.equals(chapterId);
             int done = 0;
             int total = 0;
+            boolean claimable = false;
             for (Quest q : c.quests) {
                 if (!st.isVisible(q)) {
                     continue;
@@ -252,12 +290,24 @@ public final class BookUi {
                 if (s == Status.COMPLETE || s == Status.CLAIMED) {
                     done++;
                 }
+                if (s == Status.COMPLETE) {
+                    for (com.itmecasey.barelyquesting.core.model.Def r : q.rewards) {
+                        if (!st.isClaimed(q, r)) {
+                            claimable = true;
+                            break;
+                        }
+                    }
+                }
             }
             th.draw(g, sel ? "tab_selected" : (ui.hover(x + 2, cy, w - 4, rowH - 2) ? "button_hover" : "tab"), x + 2, cy, w - 4, rowH - 2);
             g.item(c.icon, x + 5, cy + 3, 16);
-            g.text(ui.fit(c.title, w - 30, 0), x + 24, cy + 3, th.color(sel ? "title" : "text"), 0);
+            g.text(ui.fit(c.title, w - (claimable ? 40 : 30), 0), x + 24, cy + 3, th.color(sel ? "title" : "text"), 0);
             String count = done + "/" + total;
             g.text(count, x + 24, cy + 12, done == total && total > 0 ? th.color("success") : th.color("text_muted"), 0);
+            if (claimable) {
+                int pulse = (ui.now / 400) % 2 == 0 ? th.color("accent") : th.color("title");
+                g.text("*", x + w - 12, cy + 3, pulse, Gfx.BOLD | Gfx.SHADOW);
+            }
             final String id = c.id;
             ui.zone(x + 2, cy, w - 4, rowH - 2, b -> {
                 g.sound(th.sound("click"), 1.0f);

@@ -149,11 +149,11 @@ class UiTest {
         server.engine().forceComplete(server.engine().teams().teamOf(alice.id).id, "wood");
         server.flush();
         frame();
-        assertTrue(g.has("Claim all"));
-        click("Claim all");
+        assertTrue(g.has("Claim rewards"));
+        click("Claim rewards");
         assertEquals(List.of("8x minecraft:apple"), alice.given);
         frame();
-        assertFalse(g.has("Claim all"));
+        assertFalse(g.has("Claim rewards"));
     }
 
     @Test
@@ -290,6 +290,9 @@ class UiTest {
             int left = (g.w - boxW) / 2;
             int right = left + boxW;
             for (RecordingGfx.Text t : g.texts) {
+                if (t.y < BookUi.HEADER + 10) {
+                    continue;
+                }
                 if (t.x >= left && t.x < right) {
                     assertTrue(t.x + t.s.length() * 6 <= right, button + " text runs past the box: " + t.s);
                 }

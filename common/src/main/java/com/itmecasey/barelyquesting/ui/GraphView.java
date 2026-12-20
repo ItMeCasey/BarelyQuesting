@@ -39,6 +39,26 @@ final class GraphView {
     private int dragNodeY;
     private boolean dragMoved;
     private boolean center;
+    private String flashQuest = "";
+    private long flashUntil;
+
+    private static final class LinkMarker {
+        final Quest target;
+        final Chapter chapter;
+        final int x;
+        final int y;
+        final int size;
+
+        LinkMarker(Quest target, Chapter chapter, int x, int y, int size) {
+            this.target = target;
+            this.chapter = chapter;
+            this.x = x;
+            this.y = y;
+            this.size = size;
+        }
+    }
+
+    private final List<LinkMarker> linkMarkers = new ArrayList<>();
 
     GraphView(BookUi book) {
         this.book = book;
@@ -61,6 +81,11 @@ final class GraphView {
         } else if (current != null) {
             v(current)[0] = Double.NaN;
         }
+    }
+
+    void flash(String questId) {
+        flashQuest = questId == null ? "" : questId;
+        flashUntil = ClientEnv.Holder.get().millis() + 2000;
     }
 
     private void ensureView(Chapter c) {
@@ -112,6 +137,20 @@ final class GraphView {
         ui.clip(x + 1, y + 1, w - 2, h - 2);
         int size = Math.max(14, (int) Math.round(th.nodeSize * v[2]));
 
+        // a line grid behind the quests when the theme gives one (the banner style); a transparent `grid` color turns it off
+        int gridColor = th.color("grid");
+        if ((gridColor >>> 24) != 0) {
+            int step = Math.max(8, (int) Math.round(CELL * v[2] * th.gridCells));
+            int ox = Math.floorMod(px(v, 0) - x, step);
+            int oy = Math.floorMod(py(v, 0) - y, step);
+            for (int gx = x + ox; gx < x + w; gx += step) {
+                g.fill(gx, y, 1, h, gridColor);
+            }
+            for (int gy = y + oy; gy < y + h; gy += step) {
+                g.fill(x, gy, w, 1, gridColor);
+            }
+        }
+
         // grid dots in edit mode
         if (book.editing) {
             int step = Math.max(8, (int) (CELL * v[2]));
@@ -127,18 +166,59 @@ final class GraphView {
         // background zone: pan, add quest on right-click when editing
         ui.zone(x, y, w, h, b -> pressed(c, b), d -> zoom(c, d));
 
-        // lines
+        // lines: only between quests of this chapter. A dependency on another chapter gets a clickable link marker below.
+        java.util.Set<String> inChapter = new java.util.HashSet<>();
+        for (Quest q : c.quests) {
+            inChapter.add(q.id);
+        }
+        linkMarkers.clear();
+        int mSize = Math.max(12, size * 3 / 4);
         for (Quest q : c.quests) {
             if (!book.st.isVisible(q)) {
                 continue;
             }
+            int crossIdx = 0;
             for (String dep : q.dependencies) {
                 Quest d = book.st.book.quest(dep);
                 if (d == null || !book.st.isVisible(d)) {
                     continue;
                 }
                 boolean done = book.st.engine().isComplete(book.st.teamId, dep);
-                line(g, th, v, size, d, q, done ? th.color("line_done") : th.color("line"));
+                int lc = done ? th.color("line_done") : th.color("line");
+                if (!inChapter.contains(dep)) {
+                    Chapter dc = book.st.book.chapterOf(dep);
+                    if (dc != null) {
+                        int qcx = px(v, q.x);
+                        int qcy = py(v, q.y);
+                        int mcx = qcx - size - mSize / 2;
+                        int mcy = qcy + crossIdx * (mSize + 3);
+                        hline(g, mcx + mSize / 2, qcx - size / 2, qcy, Math.max(2, (int) Math.round(2 * v[2])), lc);
+                        if (mcy != qcy) {
+                            vline(g, mcx + mSize / 2, Math.min(mcy, qcy), Math.max(mcy, qcy), Math.max(2, (int) Math.round(2 * v[2])), lc);
+                        }
+                        linkMarkers.add(new LinkMarker(d, dc, mcx - mSize / 2, mcy - mSize / 2, mSize));
+                        crossIdx++;
+                    }
+                    continue;
+                }
+                line(g, th, v, size, d, q, lc);
+            }
+        }
+        // cross-chapter link markers
+        LinkMarker hoverLink = null;
+        for (LinkMarker m : linkMarkers) {
+            if (m.x + m.size < x || m.y + m.size < y || m.x > x + w || m.y > y + h) {
+                continue;
+            }
+            if (th.sprite("node_link") != null) {
+                th.draw(g, "node_link", m.x, m.y, m.size, m.size);
+            } else {
+                drawHexMarker(g, m.x, m.y, m.size, book.st.engine().isComplete(book.st.teamId, m.target.id) ? th.color("line_done") : th.color("accent"));
+            }
+            int icon = Math.max(8, m.size * 3 / 5);
+            g.item(m.chapter.icon, m.x + (m.size - icon) / 2, m.y + (m.size - icon) / 2, icon);
+            if (ui.hover(m.x, m.y, m.size, m.size)) {
+                hoverLink = m;
             }
         }
         // nodes
@@ -168,6 +248,9 @@ final class GraphView {
             if (q.id.equals(book.linkFrom)) {
                 g.outline(nx - 3, ny - 3, size + 6, size + 6, th.color("accent"));
             }
+            if (q.id.equals(flashQuest) && ui.now < flashUntil && ((ui.now / 150) % 2 == 0)) {
+                g.outline(nx - 4, ny - 4, size + 8, size + 8, th.color("accent"));
+            }
             if (s == Status.COMPLETE) {
                 int pulse = (ui.now / 400) % 2 == 0 ? th.color("accent") : th.color("title");
                 g.fill(nx + size - 7, ny - 2, 9, 9, 0xFF101015);
@@ -184,7 +267,9 @@ final class GraphView {
         // zone for nodes: topmost, so registered after the background; click handled by hit test
         ui.zone(x, y, w, h, b -> pressed(c, b), d -> zoom(c, d));
 
-        if (!hoverList.isEmpty() && drag != Drag.PAN) {
+        if (hoverLink != null && drag != Drag.PAN) {
+            g.tooltip(List.of(hoverLink.target.title, "Chapter: " + hoverLink.chapter.title, "Click to jump"), ui.mx, ui.my);
+        } else if (!hoverList.isEmpty() && drag != Drag.PAN) {
             Quest q = hoverList.get(hoverList.size() - 1);
             g.tooltip(tooltip(q), ui.mx, ui.my);
         }
@@ -246,6 +331,32 @@ final class GraphView {
         g.fill(x - t / 2, Math.min(y1, y2), t, Math.abs(y2 - y1) + 1, color);
     }
 
+    private static void drawHexMarker(Gfx g, int x, int y, int size, int border) {
+        int cy = y + size / 2;
+        int inset = Math.max(2, size / 4);
+        int bg = 0xFF1A1A22;
+        for (int row = 0; row < size; row++) {
+            int dy = Math.abs(row - size / 2);
+            int pad = dy > size / 4 ? (dy - size / 4) * inset / Math.max(1, size / 4) : 0;
+            int rx = x + pad;
+            int rw = Math.max(1, size - pad * 2);
+            g.fill(rx, y + row, rw, 1, (row == 0 || row == size - 1) ? border : bg);
+            if (row > 0 && row < size - 1) {
+                g.fill(rx, y + row, 1, 1, border);
+                g.fill(rx + rw - 1, y + row, 1, 1, border);
+            }
+        }
+    }
+
+    private LinkMarker linkAt(int mx, int my) {
+        for (LinkMarker m : linkMarkers) {
+            if (mx >= m.x && mx < m.x + m.size && my >= m.y && my < m.y + m.size) {
+                return m;
+            }
+        }
+        return null;
+    }
+
     private Quest nodeAt(Chapter c, int mx, int my) {
         double[] v = v(c);
         int size = Math.max(14, (int) Math.round(book.ui.th.nodeSize * v[2]));
@@ -265,6 +376,13 @@ final class GraphView {
 
     private void pressed(Chapter c, int button) {
         Ui ui = book.ui;
+        LinkMarker lm = linkAt(ui.mx, ui.my);
+        if (lm != null && button == 0 && !book.editing) {
+            ui.g.sound(ui.th.sound("click"), 1.0f);
+            book.openOn(lm.target.id);
+            flash(lm.target.id);
+            return;
+        }
         Quest hit = nodeAt(c, ui.mx, ui.my);
         if (hit != null) {
             ui.g.sound(ui.th.sound("click"), 1.0f);

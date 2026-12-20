@@ -154,7 +154,7 @@ final class QuestPanel {
             }
             if (s == Status.COMPLETE && anyLeft) {
                 y += 2;
-                ui.button("Claim all", x, y, w, 16, true, () -> book.st.claim(q, null));
+                ui.button("Claim rewards", x, y, w, 16, true, () -> book.st.claim(q, null));
                 y += 20;
             }
         }

@@ -407,6 +407,15 @@ public final class QuestEngine {
         return given;
     }
 
+    /** Claims every completed quest's unclaimed rewards for the player's team; returns the total claimed count. */
+    public int claimAll(PlayerView player) {
+        int total = 0;
+        for (Quest q : book.allQuests()) {
+            total += claim(player, q.id, null);
+        }
+        return total;
+    }
+
     // ---- dirty tracking for sync and saving ----
 
     private void markDirty(String teamId) {

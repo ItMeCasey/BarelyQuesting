@@ -25,6 +25,7 @@ public final class Msg {
     public static final int C_CHECK = 23;
     public static final int C_EDIT = 24;
     public static final int C_TEAM = 25;
+    public static final int C_CLAIM_ALL = 26;
 
     /** Largest chunk of book data in one message (the game limits server to client payloads to about 1 MiB). */
     public static final int CHUNK = 200_000;
