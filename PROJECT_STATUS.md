@@ -57,8 +57,8 @@ Spend: none
 - [x] Translations: every interface text has a lang key, quest text can use keys (w:2)
 - [x] Only the recipe card in BEI 2026.12.8 (#13; frame on NeoForge 26.3) (w:1)
 - [x] Client tour with frames on all ten builds (w:2)
-- [ ] Released on GitHub, Maven and CurseForge (w:1)
-- [ ] Wiki and CurseForge description updated (w:1)
+- [x] Released on GitHub, Maven and CurseForge (w:1)
+- [x] Wiki and CurseForge description updated (w:1)
 
 ## CI, release and docs
 - [x] Scripting API guide, integration matrix, reproduction fixtures and reviewed viewer frames (docs/scripting.md, docs/integrations.md, docs/frames/) (w:2)
