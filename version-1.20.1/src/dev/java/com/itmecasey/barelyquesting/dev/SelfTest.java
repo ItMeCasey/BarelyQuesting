@@ -159,6 +159,9 @@ public final class SelfTest {
         qs.saveAll();
         check("progress saved", Files.exists(dir.resolve("world/progress.json")) && Files.size(dir.resolve("world/progress.json")) > 10);
 
+        // ---- the delivery box ----
+        DeliveryCheck.run(server.overworld(), sp);
+
         // ---- commands ----
         var dispatcher = server.getCommands().getDispatcher();
         check("commands registered", dispatcher.getRoot().getChild("barelyquesting") != null && dispatcher.getRoot().getChild("bq") != null);

@@ -88,11 +88,10 @@ public final class QuestApi {
     public String chapter(String id, String title, String icon) {
         whenReady(() -> {
             Chapter c = book().chapter(id);
-            Chapter n = new Chapter(id);
+            Chapter n = c == null ? new Chapter(id) : c.headerCopy();
             n.title = title;
             n.icon = ItemSpec.of(icon == null || icon.isEmpty() ? "minecraft:book" : icon);
             if (c != null) {
-                n.group = c.group;
                 if (title == null || title.isEmpty()) {
                     n.title = c.title;
                 }
@@ -118,6 +117,23 @@ public final class QuestApi {
             }
         });
         return q.id;
+    }
+
+    /**
+     * Adds or replaces a reward pool from JSON text: {@code id}, {@code title} and {@code entries}, each a reward with a {@code weight}.
+     * Rewards of the types {@code choice} and {@code random} name it in {@code pool}. Returns the pool id.
+     */
+    public String rewardPool(String poolJson) {
+        com.itmecasey.barelyquesting.core.model.RewardPool pool = com.itmecasey.barelyquesting.core.model.RewardPool.fromJson(Json.parseObject(poolJson));
+        if (pool.id.isEmpty()) {
+            throw new IllegalArgumentException("A reward pool needs an id");
+        }
+        whenReady(() -> require().applyEdit(null, EditOps.putPool(pool, null), null));
+        return pool.id;
+    }
+
+    public boolean removeRewardPool(String poolId) {
+        return require().applyEdit(null, EditOps.removePool(poolId), null);
     }
 
     public boolean removeQuest(String questId) {

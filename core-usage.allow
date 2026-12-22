@@ -1,0 +1,3 @@
+# Files that name a loader or game type on purpose. Each line: <path glob> <rule id> <reason>
+version-*/src/main/java/**/QuestSetup.java network The two packets are declared with the game's payload type because BarelyCorePayloads takes it; sending and receiving go through Core
+version-*/src/main/java/**/QuestScreen.java screen The book draws and handles its own whole screen (graph, list, editor); this class only passes drawing and input to it

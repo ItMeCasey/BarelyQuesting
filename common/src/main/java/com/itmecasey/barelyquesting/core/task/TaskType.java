@@ -35,6 +35,11 @@ public interface TaskType {
         return false;
     }
 
+    /** Whether a delivery block may bring this task {@code what} (a registry id) of a {@code kind}: {@code fluid} or {@code energy}. */
+    default boolean delivers(Def task, String kind, String what) {
+        return false;
+    }
+
     /** True if the player ticks the task off by hand. */
     default boolean manual(Def task) {
         return false;

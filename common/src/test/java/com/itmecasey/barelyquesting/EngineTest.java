@@ -281,4 +281,186 @@ class EngineTest {
         assertNull(tm.disband(alice.id));
         assertTrue(tm.teamOf(alice.id).solo);
     }
+
+    @Test
+    void repeatingQuestStartsOverAfterClaimAndCooldown() {
+        Quest q = quest("daily", Def.of("t0", "checkmark"));
+        q.rewards.add(Def.of("r0", "xp").with("amount", 1).with("unit", "points"));
+        q.repeat = true;
+        q.repeatAfter = 60;
+        Quest after = quest("after", Def.of("t0", "checkmark"));
+        after.dependencies.add("daily");
+        String t = team(alice);
+        assertTrue(engine.check(alice, "daily", "t0"));
+        assertFalse(engine.check(alice, "daily", "t0"), "closed until it repeats");
+        now += 61_000;
+        engine.poll(alice);
+        assertEquals(Status.COMPLETE, engine.status(t, alice.id, q), "unclaimed rewards are never lost");
+        assertEquals(1, engine.claim(alice, "daily", null));
+        now -= 30_000;
+        engine.poll(alice);
+        assertEquals(Status.CLAIMED, engine.status(t, alice.id, q), "the time is not up");
+        now += 30_000;
+        engine.poll(alice);
+        assertEquals(Status.AVAILABLE, engine.status(t, alice.id, q));
+        assertEquals(Status.AVAILABLE, engine.status(t, alice.id, after), "what it opened stays open");
+        com.google.gson.JsonObject saved = engine.progress().toJson();
+        engine.progress().fromJson(saved);
+        assertTrue(engine.everComplete(t, "daily"), "survives a save");
+        assertTrue(engine.check(alice, "daily", "t0"));
+        assertEquals(1, engine.claim(alice, "daily", null), "the reward is there again");
+        assertEquals(2, engine.timesCompleted(t, "daily"));
+    }
+
+    @Test
+    void someDependenciesOrStartedOnesAreEnough() {
+        for (String id : List.of("a", "b", "c1")) {
+            quest(id, Def.of("t0", "checkmark"), Def.of("t1", "checkmark"));
+        }
+        Quest any = quest("any", Def.of("t0", "checkmark"));
+        any.dependencies.addAll(List.of("a", "b", "c1"));
+        any.minDependencies = 2;
+        String t = team(alice);
+        engine.forceComplete(t, "a");
+        assertFalse(engine.isUnlocked(t, any));
+        engine.check(alice, "b", "t0");
+        assertFalse(engine.isUnlocked(t, any), "started does not count yet");
+        any.dependenciesStarted = true;
+        assertTrue(engine.isUnlocked(t, any));
+        any.dependenciesStarted = false;
+        engine.check(alice, "b", "t1");
+        assertTrue(engine.isUnlocked(t, any));
+    }
+
+    @Test
+    void oneBranchClosesTheOthers() {
+        Quest root = quest("root", Def.of("t0", "checkmark"));
+        root.maxBranches = 1;
+        for (String id : List.of("left", "right")) {
+            quest(id, Def.of("t0", "checkmark")).dependencies.add("root");
+        }
+        String t = team(alice);
+        engine.check(alice, "root", "t0");
+        assertTrue(engine.isUnlocked(t, book.quest("left")) && engine.isUnlocked(t, book.quest("right")));
+        engine.check(alice, "left", "t0");
+        assertTrue(engine.branchClosed(t, book.quest("right")));
+        assertFalse(engine.check(alice, "right", "t0"));
+        assertFalse(engine.branchClosed(t, book.quest("left")));
+    }
+
+    @Test
+    void visibilityChoices() {
+        Quest a = quest("a", Def.of("t0", "checkmark"));
+        Quest b = quest("b", Def.of("t0", "checkmark"));
+        b.dependencies.add("a");
+        Quest c = quest("c1", Def.of("t0", "checkmark"));
+        c.dependencies.add("b");
+        String t = team(alice);
+        c.visibility = Quest.SHOW_NEAR;
+        b.visibility = Quest.SHOW_NEAR;
+        assertTrue(engine.isVisible(t, b), "the quest before it is open");
+        assertFalse(engine.isVisible(t, c));
+        b.visibility = Quest.SHOW_READY;
+        assertFalse(engine.isVisible(t, b));
+        a.visibility = Quest.SHOW_DONE;
+        assertFalse(engine.isVisible(t, a));
+        engine.check(alice, "a", "t0");
+        assertTrue(engine.isVisible(t, a) && engine.isVisible(t, b) && engine.isVisible(t, c));
+        com.google.gson.JsonObject old = new com.google.gson.JsonObject();
+        old.addProperty("hidden", true);
+        assertEquals(Quest.SHOW_READY, Quest.fromJson(old).visibility, "older books still hide");
+    }
+
+    @Test
+    void ruleFieldsSurviveASave() {
+        Quest q = quest("a");
+        q.repeat = true;
+        q.repeatAfter = 90;
+        q.minDependencies = 2;
+        q.dependenciesStarted = true;
+        q.maxBranches = 1;
+        q.visibility = Quest.SHOW_NEAR;
+        q.hideLines = true;
+        q.hideDetails = true;
+        assertEquals(q.toJson(), q.copy().toJson());
+        assertEquals(8, q.toJson().keySet().stream().filter(k -> List.of("repeat", "repeat_after", "min_dependencies", "dependencies_started",
+                "max_branches", "visibility", "hide_lines", "hide_details").contains(k)).count());
+        assertEquals(93_784, com.itmecasey.barelyquesting.core.Durations.parse("1d 2h 3m 4s"));
+        assertEquals("1d 2h 3m 4s", com.itmecasey.barelyquesting.core.Durations.format(93_784));
+        assertEquals(-1, com.itmecasey.barelyquesting.core.Durations.parse("soon"));
+    }
+
+    private com.itmecasey.barelyquesting.core.model.RewardPool pool() {
+        com.itmecasey.barelyquesting.core.model.RewardPool pool = new com.itmecasey.barelyquesting.core.model.RewardPool("treats");
+        pool.entries.add(Def.of("e0", "item").with("item", "minecraft:apple"));
+        pool.entries.add(Def.of("e1", "item").with("item", "minecraft:diamond").with("weight", 3));
+        pool.entries.add(Def.of("e2", "item").with("item", "minecraft:dirt").with("weight", 0));
+        book.pools.add(pool);
+        return pool;
+    }
+
+    @Test
+    void choiceRewardsNeedAPickAndGiveOnlyThat() {
+        pool();
+        Quest q = quest("a", Def.of("t0", "checkmark"));
+        q.rewards.add(Def.of("r0", "choice").with("pool", "treats"));
+        engine.check(alice, "a", "t0");
+        assertEquals(0, engine.claimAll(alice), "claim all never picks for the player");
+        assertEquals(0, engine.claim(alice, "a", "r0", "nope"));
+        assertEquals(Status.COMPLETE, engine.status(team(alice), alice.id, q));
+        assertEquals(1, engine.claim(alice, "a", "r0", "e1"));
+        assertEquals(List.of("minecraft:diamond"), alice.given);
+        assertEquals(0, engine.claim(alice, "a", "r0", "e0"), "one pick only");
+    }
+
+    @Test
+    void randomRewardsFollowTheWeights() {
+        com.itmecasey.barelyquesting.core.model.RewardPool pool = pool();
+        java.util.Random dice = new java.util.Random(7);
+        int diamonds = 0;
+        for (int i = 0; i < 4000; i++) {
+            String got = pool.draw(dice).id;
+            assertFalse(got.equals("e2"), "weight 0 is never drawn");
+            diamonds += got.equals("e1") ? 1 : 0;
+        }
+        assertTrue(diamonds > 2850 && diamonds < 3150, "three in four: " + diamonds);
+        Quest q = quest("a", Def.of("t0", "checkmark"));
+        q.rewards.add(Def.of("r0", "random").with("pool", "treats").with("draws", 5));
+        engine.random(dice);
+        engine.check(alice, "a", "t0");
+        assertEquals(1, engine.claim(alice, "a", null));
+        assertEquals(5, alice.given.size());
+    }
+
+    @Test
+    void poolsAreSavedAndEditsUndo() {
+        Book b = new Book();
+        com.google.gson.JsonObject put = com.itmecasey.barelyquesting.core.edit.EditOps.putPool(pool(), null);
+        var made = com.itmecasey.barelyquesting.core.edit.EditOps.apply(b, put);
+        assertEquals(book.pool("treats").toJson(), Book.fromJson(b.toJson()).pool("treats").toJson());
+        var removed = com.itmecasey.barelyquesting.core.edit.EditOps.apply(b, com.itmecasey.barelyquesting.core.edit.EditOps.removePool("treats"));
+        assertTrue(b.pools.isEmpty());
+        com.itmecasey.barelyquesting.core.edit.EditOps.apply(b, removed.inverse);
+        assertEquals(3, b.pool("treats").entries.size());
+        com.itmecasey.barelyquesting.core.edit.EditOps.apply(b, made.inverse);
+        assertTrue(b.pools.isEmpty());
+    }
+
+    @Test
+    void deliveriesFillOpenTasksInOrderAndNeverMoreThanAsked() {
+        quest("a", Def.of("t0", "fluid").with("fluid", "minecraft:water").with("amount", 1000));
+        Quest b = quest("b", Def.of("t0", "fluid").with("fluid", "minecraft:water").with("amount", 500), Def.of("t1", "energy").with("amount", 100));
+        b.dependencies.add("a");
+        quest("i", Def.of("t0", "item").with("item", "4x minecraft:apple").with("consume", true), Def.of("t1", "item").with("item", "minecraft:dirt"));
+        String t = team(alice);
+        assertEquals(0, engine.deliver(t, "fluid", "minecraft:lava", 1000, false));
+        assertEquals(1000, engine.deliver(t, "fluid", "minecraft:water", 5000, true), "asking changes nothing");
+        assertEquals(0, engine.taskProgress(t, "a", "t0"));
+        assertEquals(0, engine.deliver(t, "energy", "", 50, false), "the quest is still locked");
+        assertEquals(1500, engine.deliver(t, "fluid", "minecraft:water", 5000, false), "the second quest opened on the way");
+        assertEquals(100, engine.deliver(t, "energy", "", 5000, false));
+        assertTrue(engine.isComplete(t, "b"));
+        assertEquals(book.quest("i").task("t0").item("item").count(), engine.deliverItems(t, s -> s.id().equals("minecraft:apple"), 64, false));
+        assertEquals(0, engine.deliverItems(t, s -> s.id().equals("minecraft:dirt"), 64, false), "only tasks that hand items in");
+    }
 }

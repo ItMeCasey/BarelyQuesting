@@ -1,11 +1,13 @@
 package com.itmecasey.barelyquesting.ui;
 
+import com.itmecasey.barelyquesting.core.Durations;
 import com.google.gson.JsonObject;
 import com.itmecasey.barelyquesting.core.edit.EditOps;
 import com.itmecasey.barelyquesting.core.model.Chapter;
 import com.itmecasey.barelyquesting.core.model.Def;
 import com.itmecasey.barelyquesting.core.model.ItemSpec;
 import com.itmecasey.barelyquesting.core.model.Quest;
+import com.itmecasey.barelyquesting.core.model.RewardPool;
 import com.itmecasey.barelyquesting.core.progress.QuestEngine;
 import com.itmecasey.barelyquesting.core.progress.QuestEngine.Status;
 import com.itmecasey.barelyquesting.core.progress.Rewards;
@@ -63,21 +65,15 @@ final class QuestPanel {
 
         // title row
         g.item(q.icon, x + 5, y + 5, 16);
-        g.text(ui.fit(q.title, w - 70, Gfx.BOLD), x + 25, y + 9, th.color("title"), Gfx.BOLD | Gfx.SHADOW);
+        g.text(ui.fit(Tr.text(q.title), w - 70, Gfx.BOLD), x + 25, y + 9, th.color("title"), Gfx.BOLD | Gfx.SHADOW);
         int bx = x + w - 15;
-        ui.button("x", bx, y + 4, 12, 14, true, () -> book.select(""));
+        ui.glyph(Tr.t("Close quest"), "cross", bx, y + 4, 12, 14, () -> book.select(""));
         bx -= 14;
         boolean pinned = book.st.pinned.contains(q.id);
-        ui.toggle("*", bx, y + 4, 12, 14, pinned, () -> book.st.togglePin(q.id));
-        if (ui.hover(bx, y + 4, 12, 14)) {
-            g.tooltip(List.of(pinned ? "Unpin from the HUD" : "Pin to the HUD"), ui.mx, ui.my);
-        }
+        ui.glyph(pinned ? Tr.t("Unpin from the HUD") : Tr.t("Pin to the HUD"), "pin", bx, y + 4, 12, 14, true, pinned, () -> book.st.togglePin(q.id));
         if (book.editing) {
             bx -= 14;
-            ui.toggle(previewing ? "v" : "e", bx, y + 4, 12, 14, !previewing, () -> previewing = !previewing);
-            if (ui.hover(bx, y + 4, 12, 14)) {
-                g.tooltip(List.of(previewing ? "Back to editing" : "Preview as a player"), ui.mx, ui.my);
-            }
+            ui.glyph(previewing ? Tr.t("Back to editing") : Tr.t("Preview as a player"), previewing ? "edit" : "eye", bx, y + 4, 12, 14, () -> previewing = !previewing);
         }
         g.fill(x + 4, y + 23, w - 8, 1, th.color("panel_edge"));
 
@@ -107,14 +103,27 @@ final class QuestPanel {
         Gfx g = ui.g;
         Theme th = ui.th;
         QuestEngine.Status s = book.st.status(q);
-        String label = s == Status.COMPLETE ? "Complete" : s == Status.CLAIMED ? "Claimed" : s == Status.LOCKED ? "Locked"
-                : s == Status.IN_PROGRESS ? "In progress" : "Available";
+        String label = s == Status.COMPLETE ? Tr.t("Complete") : s == Status.CLAIMED ? Tr.t("Claimed") : s == Status.LOCKED ? Tr.t("Locked")
+                : s == Status.IN_PROGRESS ? Tr.t("In progress") : Tr.t("Available");
         int color = s == Status.LOCKED ? th.color("danger") : s == Status.COMPLETE ? th.color("accent")
                 : s == Status.CLAIMED ? th.color("success") : th.color("text_muted");
         g.text(label, x, y + 2, color, 0);
+        if (book.editing || ClientEnv.Holder.get().advancedTooltips()) {
+            int left = x + g.textWidth(label, 0) + 8;
+            questId(q, left, y + 2, x + w - left);
+        }
         y += 14;
-        if (!q.description.isEmpty()) {
-            List<List<RichText.Piece>> lines = RichText.layout(g, RichText.parse(q.description), w);
+        int times = book.st.engine().timesCompleted(book.st.teamId, q.id);
+        if (q.repeat) {
+            long wait = book.st.engine().repeatWait(book.st.teamId, q);
+            String again = wait > 0 ? Tr.t("Again in %s", Durations.format((wait + 999) / 1000))
+                    : q.repeatAfter > 0 ? Tr.t("Repeats after %s", Durations.format(q.repeatAfter)) : Tr.t("Repeats");
+            g.text(ui.fit(times > 0 ? again + "  (done " + times + "x)" : again, w, 0), x, y, th.color("text_muted"), 0);
+            y += 12;
+        }
+        boolean secret = book.st.detailsHidden(q);
+        if (!q.description.isEmpty() && !secret) {
+            List<List<RichText.Piece>> lines = RichText.layout(g, RichText.parse(Tr.text(q.description)), w);
             String[] hover = new String[1];
             y += RichText.draw(g, lines, x, y, th.color("text"), ui.mx, ui.my, hover);
             url = hover[0];
@@ -126,10 +135,18 @@ final class QuestPanel {
             y += 6;
         }
         if (s == Status.LOCKED) {
+            if (book.st.engine().branchClosed(book.st.teamId, q)) {
+                g.text(ui.fit(Tr.t("Another branch was chosen"), w, 0), x, y, th.color("danger"), 0);
+                y += 11;
+            }
+            if (q.minDependencies > 0 && q.minDependencies < q.dependencies.size()) {
+                g.text(Tr.t("Needs any %s of:", q.minDependencies), x, y, th.color("text_muted"), 0);
+                y += 11;
+            }
             for (String dep : q.dependencies) {
                 Quest d = book.st.book.quest(dep);
-                if (d != null && !book.st.engine().isComplete(book.st.teamId, dep)) {
-                    g.text(ui.fit("Needs: " + d.title, w, 0), x, y, th.color("danger"), 0);
+                if (d != null && !book.st.engine().dependencyMet(book.st.teamId, q, dep)) {
+                    g.text(ui.fit(q.dependenciesStarted ? Tr.t("Start: %s", Tr.text(d.title)) : Tr.t("Needs: %s", Tr.text(d.title)), w, 0), x, y, th.color("danger"), 0);
                     y += 11;
                 }
             }
@@ -140,25 +157,42 @@ final class QuestPanel {
             }
             y += 4;
         }
-        y = heading(g, th, "Tasks", x, y, w);
+        if (secret) {
+            return y;
+        }
+        y = heading(g, th, Tr.t("Tasks"), x, y, w);
         for (Def t : q.tasks) {
             y = taskRow(q, t, x, y, w, s);
         }
         if (!q.rewards.isEmpty()) {
             y += 4;
-            y = heading(g, th, "Rewards", x, y, w);
+            y = heading(g, th, Tr.t("Rewards"), x, y, w);
             boolean anyLeft = false;
             for (Def r : q.rewards) {
                 y = rewardRow(q, r, x, y, w, s);
-                anyLeft |= !book.st.isClaimed(q, r);
+                anyLeft |= !r.type.equals(Rewards.CHOICE) && !book.st.isClaimed(q, r);
             }
             if (s == Status.COMPLETE && anyLeft) {
                 y += 2;
-                ui.button("Claim rewards", x, y, w, 16, true, () -> book.st.claim(q, null));
+                ui.button(Tr.t("Claim rewards"), x, y, w, 16, true, () -> book.st.claim(q, null));
                 y += 20;
             }
         }
         return y;
+    }
+
+    /** The quest's id at the right of a line; a click copies it. */
+    private void questId(Quest q, int x, int y, int w) {
+        Ui ui = book.ui;
+        String text = ui.fit(q.id, w, 0);
+        int tw = ui.g.textWidth(text, 0);
+        int tx = x + w - tw;
+        boolean over = ui.hover(tx, y - 1, tw, 10);
+        ui.g.text(text, tx, y, ui.th.color(over ? "accent" : "text_muted"), 0);
+        ui.zone(tx, y - 1, tw, 10, b -> {
+            ui.g.setClipboard(q.id);
+            book.say(Tr.t("Copied %s", q.id), false);
+        }, null);
     }
 
     private int heading(Gfx g, Theme th, String text, int x, int y, int w) {
@@ -175,29 +209,29 @@ final class QuestPanel {
         long have = book.st.taskProgress(q, t);
         long need = QuestEngine.targetOf(t);
         boolean done = have >= need;
-        ItemSpec icon = itemOf(t);
+        ItemSpec icon = TaskText.icon(t);
         int tx = x;
         if (icon != null) {
             ui.slot(x, y, 18);
             g.item(icon, x + 1, y + 1, 16);
-            itemClicks(icon, x, y, 18);
+            itemClicks(icon, x, y, w - 16, 18);
             tx = x + 22;
         }
         ui.checkbox(x + w - 12, y + 2, 10, done, th.color("success"));
         String text = TaskText.task(g, t);
         g.text(ui.fit(text, w - (tx - x) - 16, 0), tx, y + 1, th.color(done ? "success" : "text"), 0);
         if (need > 1) {
-            ui.bar(tx, y + 11, w - (tx - x) - 4, 7, (double) have / need);
+            ui.bar(tx, y + 11, w - (tx - x) - 16, 10, (double) have / need);
             String n = have + "/" + need;
-            g.text(n, tx + (w - (tx - x) - 4 - g.textWidth(n, 0)) / 2, y + 10, th.color("text"), Gfx.SHADOW);
+            g.text(n, tx + (w - (tx - x) - 16 - g.textWidth(n, 0)) / 2, y + 12, th.color("text"), Gfx.SHADOW);
         }
         int h = icon != null ? 22 : (need > 1 ? 21 : 13);
         boolean open = s != Status.LOCKED && !done;
         if (open && type != null && type.submits(t)) {
-            ui.button("Submit items", x + (tx - x), y + h, w - (tx - x) - 4, 14, true, () -> book.st.submit(q, t));
+            ui.button(Tr.t("Submit items"), x + (tx - x), y + h, w - (tx - x) - 4, 14, true, () -> book.st.submit(q, t));
             h += 17;
         } else if (open && type != null && type.manual(t)) {
-            ui.button("Check", x + (tx - x), y + h, 60, 14, true, () -> book.st.check(q, t));
+            ui.button(Tr.t("Check"), x + (tx - x), y + h, 60, 14, true, () -> book.st.check(q, t));
             h += 17;
         }
         return y + h + 3;
@@ -214,44 +248,48 @@ final class QuestPanel {
         if (icon != null && !icon.isEmpty()) {
             ui.slot(x, y, 18);
             g.item(icon, x + 1, y + 1, 16);
-            itemClicks(icon, x, y, 18);
+            itemClicks(icon, x, y, w - 46, 18);
             tx = x + 22;
         }
-        String text = TaskText.reward(g, r);
-        g.text(ui.fit(text, w - (tx - x) - 4, 0), tx, y + 5, claimed ? th.color("text_muted") : th.color("text"), 0);
+        RewardPool pool = Rewards.pooled(r) ? book.st.book.pool(r.str("pool", "")) : null;
+        String text = pool == null ? TaskText.reward(g, r) : PoolModals.describe(r, pool);
+        if (pool != null) {
+            ui.glyph(Tr.t("Show rewards"), r.type.equals(Rewards.CHOICE) ? "list" : "dist_random", x, y, 18, 18, () -> book.open(new PoolModals.Contents(q, r)));
+            tx = x + 22;
+        }
+        g.text(ui.fit(text, w - (tx - x) - (s == Status.COMPLETE || claimed ? 48 : 4), 0), tx, y + 5, claimed ? th.color("text_muted") : th.color("text"), 0);
         int h = 20;
         if (s == Status.COMPLETE && !claimed) {
-            ui.button("Claim", x + w - 44, y, 42, 16, true, () -> book.st.claim(q, r));
+            boolean choice = r.type.equals(Rewards.CHOICE);
+            ui.button(choice ? Tr.t("Choose") : Tr.t("Claim"), x + w - 44, y, 42, 16, true, () -> {
+                if (choice) {
+                    book.open(new PoolModals.Contents(q, r));
+                } else {
+                    book.st.claim(q, r);
+                }
+            });
         } else if (claimed) {
             g.text("claimed", x + w - 40, y + 5, th.color("success"), 0);
         }
         return y + h;
     }
 
-    private static ItemSpec itemOf(Def t) {
-        if (!t.params.has("item")) {
-            return null;
-        }
-        ItemSpec s = t.item("item");
-        return s.isEmpty() && s.id().equals("minecraft:air") ? null : s;
-    }
-
     /** Left click: recipes, right click: uses, in the installed recipe viewer. */
-    private void itemClicks(ItemSpec spec, int x, int y, int size) {
+    private void itemClicks(ItemSpec spec, int x, int y, int w, int h) {
         Ui ui = book.ui;
         ItemSpec single = spec.withCount(Math.max(1, spec.count()));
-        if (ui.hover(x, y, size, size)) {
+        if (ui.hover(x, y, w, h)) {
             if (spec.isTag()) {
                 ui.g.tooltip(List.of("#" + spec.id()), ui.mx, ui.my);
             } else {
                 ui.g.itemTooltip(single, ui.mx, ui.my);
             }
         }
-        ui.zone(x, y, size, size, b -> {
+        ui.zone(x, y, w, h, b -> {
             ClientEnv env = ClientEnv.Holder.get();
             boolean ok = b == 1 ? env.showUses(single) : env.showRecipes(single);
             if (!ok && !env.viewers().isEmpty()) {
-                book.say("The recipe viewer has nothing for this item", true);
+                book.say(Tr.t("The recipe viewer has nothing for this item"), true);
             }
         }, null);
     }
@@ -293,11 +331,12 @@ final class QuestPanel {
         Ui ui = book.ui;
         Gfx g = ui.g;
         Theme th = ui.th;
-        g.text("Title", x, y, th.color("text_muted"), 0);
+        g.text(Tr.t("Title"), x, y, th.color("text_muted"), 0);
+        questId(q, x + 40, y, w - 40);
         y += 10;
         field("title", q.title, false, x, y, w, 16, v -> edit(c -> c.title = v));
         y += 20;
-        g.text("Description", x, y, th.color("text_muted"), 0);
+        g.text(Tr.t("Description"), x, y, th.color("text_muted"), 0);
         y += 10;
         field("desc", q.description, true, x, y, w, 62, v -> edit(c -> c.description = v));
         y += 66;
@@ -307,67 +346,148 @@ final class QuestPanel {
         g.item(q.icon, x + 2, y + 2, 16);
         ui.zone(x, y, 20, 20, b -> book.open(new Modals.ItemPick(q.icon, false, spec -> edit(c -> c.icon = spec.withCount(1)))), null);
         if (ui.hover(x, y, 20, 20)) {
-            g.tooltip(List.of("Icon"), ui.mx, ui.my);
+            g.tooltip(List.of(Tr.t("Icon")), ui.mx, ui.my);
         }
         int bx = x + 26;
         g.text("X", bx, y + 6, th.color("text_muted"), 0);
-        ui.button("-", bx + 8, y + 2, 12, 16, true, () -> edit(c -> c.x--));
+        ui.glyph(Tr.t("Move left"), "minus", bx + 8, y + 2, 12, 16, () -> edit(c -> c.x--));
         g.text(String.valueOf(q.x), bx + 23, y + 6, th.color("text"), 0);
-        ui.button("+", bx + 36, y + 2, 12, 16, true, () -> edit(c -> c.x++));
+        ui.glyph(Tr.t("Move right"), "plus", bx + 36, y + 2, 12, 16, () -> edit(c -> c.x++));
         bx += 56;
         g.text("Y", bx, y + 6, th.color("text_muted"), 0);
-        ui.button("-", bx + 8, y + 2, 12, 16, true, () -> edit(c -> c.y--));
+        ui.glyph(Tr.t("Move up"), "minus", bx + 8, y + 2, 12, 16, () -> edit(c -> c.y--));
         g.text(String.valueOf(q.y), bx + 23, y + 6, th.color("text"), 0);
-        ui.button("+", bx + 36, y + 2, 12, 16, true, () -> edit(c -> c.y++));
+        ui.glyph(Tr.t("Move down"), "plus", bx + 36, y + 2, 12, 16, () -> edit(c -> c.y++));
         y += 26;
 
         int third = (w - 4) / 3;
-        ui.toggle("Optional", x, y, third, 14, q.optional, () -> edit(c -> c.optional = !c.optional));
-        ui.toggle("Hidden", x + third + 2, y, third, 14, q.hidden, () -> edit(c -> c.hidden = !c.hidden));
-        ui.toggle("Any task", x + 2 * (third + 2), y, third, 14, q.anyTask, () -> edit(c -> c.anyTask = !c.anyTask));
+        ui.toggle(Tr.t("Optional"), x, y, third, 14, q.optional, () -> edit(c -> c.optional = !c.optional));
+        ui.toggle(Tr.t("Any task"), x + third + 2, y, third, 14, q.anyTask, () -> edit(c -> c.anyTask = !c.anyTask));
+        ui.toggle(Tr.t("Repeats"), x + 2 * (third + 2), y, third, 14, q.repeat, () -> edit(c -> c.repeat = !c.repeat));
+        y += 18;
+        if (q.repeat) {
+            g.text(Tr.t("Repeat after"), x, y + 4, th.color("text_muted"), 0);
+            field("repeat", q.repeatAfter == 0 ? "" : Durations.format(q.repeatAfter), false, x + w / 2, y, w - w / 2, 16, v -> {
+                long seconds = Durations.parse(v);
+                if (seconds < 0) {
+                    book.say(Tr.t("Write a time like 1d 2h 30m"), true);
+                } else {
+                    edit(c -> c.repeatAfter = seconds);
+                }
+            });
+            y += 20;
+        }
+        g.text(Tr.t("Shown"), x, y + 3, th.color("text_muted"), 0);
+        ui.button(Tr.t(SHOWN.get(q.visibility)), x + third + 2, y, w - third - 2, 14, true, () -> edit(c -> c.visibility =
+                Quest.VISIBILITY.get((Quest.VISIBILITY.indexOf(c.visibility) + 1) % Quest.VISIBILITY.size())));
+        y += 16;
+        int half = (w - 2) / 2;
+        ui.toggle(Tr.t("Hide lines"), x, y, half, 14, q.hideLines, () -> edit(c -> c.hideLines = !c.hideLines));
+        ui.toggle(Tr.t("Hide details"), x + half + 2, y, half, 14, q.hideDetails, () -> edit(c -> c.hideDetails = !c.hideDetails));
         y += 20;
 
         // dependencies
-        y = heading(g, th, "Needs", x, y, w);
+        y = heading(g, th, Tr.t("Needs"), x, y, w);
         for (int i = 0; i < q.dependencies.size(); i++) {
             final int idx = i;
             Quest d = book.st.book.quest(q.dependencies.get(i));
             g.text(ui.fit(d == null ? q.dependencies.get(i) : d.title, w - 18, 0), x + 2, y + 2, th.color("text"), 0);
-            ui.button("x", x + w - 14, y, 12, 13, true, () -> edit(c -> c.dependencies.remove(idx)));
+            ui.glyph(Tr.t("Remove"), "cross", x + w - 14, y, 12, 14, () -> edit(c -> c.dependencies.remove(idx)));
             y += 15;
         }
-        ui.button("+ Needs quest", x, y, w, 14, true, () -> {
+        ui.button(Tr.t("+ Needs quest"), x, y, w, 14, true, () -> {
             List<String> ids = new ArrayList<>();
             for (Quest o : book.st.book.allQuests()) {
                 if (!o.id.equals(q.id) && !q.dependencies.contains(o.id)) {
                     ids.add(o.id);
                 }
             }
-            book.open(new Modals.ListPick("Needs quest", ids, id -> {
+            book.open(new Modals.ListPick(Tr.t("Needs quest"), ids, id -> {
                 Quest o = book.st.book.quest(id);
                 return o == null ? id : o.title;
             }, false, id -> {
                 if (book.st.book.reaches(id, q.id, new java.util.HashSet<>())) {
-                    book.say("That would make a loop", true);
+                    book.say(Tr.t("That would make a loop"), true);
                 } else {
                     edit(c -> c.dependencies.add(id));
                 }
             }));
         });
+        y += 18;
+        if (q.dependencies.size() > 1) {
+            y = stepper(Tr.t("Enough"), q.minDependencies, q.dependencies.size() - 1, x, y, w, n -> edit(c -> c.minDependencies = n));
+        }
+        if (!q.dependencies.isEmpty()) {
+            ui.toggle(Tr.t("Started is enough"), x, y, w, 14, q.dependenciesStarted, () -> edit(c -> c.dependenciesStarted = !c.dependenciesStarted));
+            y += 16;
+        }
+        int branches = 0;
+        for (Quest o : book.st.book.allQuests()) {
+            branches += o.dependencies.contains(q.id) ? 1 : 0;
+        }
+        if (branches > 1) {
+            y = stepper(Tr.t("Branches allowed"), q.maxBranches, branches - 1, x, y, w, n -> edit(c -> c.maxBranches = n));
+        }
+        y += 4;
+        g.text(Tr.t("Shape"), x, y + 3, th.color("text_muted"), 0);
+        for (int i = -1; i < NodeShape.ALL.size(); i++) {
+            String shape = i < 0 ? "" : NodeShape.ALL.get(i);
+            int sx = x + 34 + (i + 1) * 18;
+            if (shapeButton(ui, shape, sx, y, q.shape.equals(shape), i < 0 ? Tr.t("Chapter's shape") : TaskText.pretty(shape))) {
+                ui.zone(sx, y, 16, 16, b -> edit(c -> c.shape = shape), null);
+            }
+        }
         y += 20;
+        g.text(Tr.t("Size"), x, y + 3, th.color("text_muted"), 0);
+        ui.glyph(Tr.t("Smaller"), "minus", x + 34, y, 14, 14, q.size > 0.5, false, () -> edit(c -> c.size = Math.max(0.5, c.size - 0.25)));
+        g.centeredText(Math.round(q.size * 100) + "%", x + 66, y + 3, th.color("text"), 0);
+        ui.glyph(Tr.t("Larger"), "plus", x + 84, y, 14, 14, q.size < 4, false, () -> edit(c -> c.size = Math.min(4, c.size + 0.25)));
+        y += 20;
+        g.text(Tr.t("Line color"), x, y, th.color("text_muted"), 0);
+        book.lineColors(q.lineColor, x, y + 10, hex -> edit(c -> c.lineColor = hex));
+        y += 32;
 
-        y = defs("Tasks", "task", q, q.tasks, x, y, w);
-        y = defs("Rewards", "reward", q, q.rewards, x, y, w);
-        y = defs("Locks", "lock", q, q.locks, x, y, w);
+        y = defs(Tr.t("Tasks"), "task", q, q.tasks, x, y, w);
+        y = defs(Tr.t("Rewards"), "reward", q, q.rewards, x, y, w);
+        y = defs(Tr.t("Locks"), "lock", q, q.locks, x, y, w);
 
         y += 4;
-        ui.button("Delete quest", x, y, w, 16, true, () -> book.open(new Modals.Confirm("Delete \"" + q.title + "\"?",
+        ui.button(Tr.t("Delete quest"), x, y, w, 16, true, () -> book.open(new Modals.Confirm(Tr.t("Delete \"%s\"?", q.title),
                 "", () -> {
                     book.st.edit(EditOps.removeQuest(q.id));
                     book.select("");
                 })));
         y += 22;
         return y;
+    }
+
+    /** A small picture of a node shape in a slot; an empty name stands for the inherited one. */
+    static boolean shapeButton(Ui ui, String shape, int x, int y, boolean on, String name) {
+        ui.g.fill(x, y, 16, 16, ui.th.color(on ? "accent" : "panel_edge"));
+        ui.g.fill(x + 1, y + 1, 14, 14, ui.th.color("slot"));
+        if (shape.isEmpty()) {
+            ui.g.line(x + 3, y + 13, x + 13, y + 3, 1.5, ui.th.color("danger"));
+        } else {
+            NodeShape.draw(ui.g, shape, x + 2, y + 2, 12, ui.th.color("node_available"), ui.th.color("text"));
+        }
+        if (ui.hover(x, y, 16, 16)) {
+            ui.g.tooltip(List.of(name), ui.mx, ui.my);
+        }
+        return true;
+    }
+
+    private static final java.util.Map<String, String> SHOWN = java.util.Map.of(Quest.SHOW_ALWAYS, "Always", Quest.SHOW_NEAR, "When a quest before it opens",
+            Quest.SHOW_READY, "When unlocked", Quest.SHOW_DONE, "When completed");
+
+    /** A row with a number between two buttons; 0 reads "All". */
+    private int stepper(String label, int value, int max, int x, int y, int w, java.util.function.IntConsumer set) {
+        Ui ui = book.ui;
+        ui.g.text(label, x, y + 3, ui.th.color("text_muted"), 0);
+        int left = x + w - 62;
+        ui.glyph(label + " -", "minus", left, y, 14, 14, value > 0, false, () -> set.accept(value - 1));
+        ui.g.centeredText(value == 0 ? Tr.t("All") : String.valueOf(value), left + 31, y + 3, ui.th.color("text"), 0);
+        ui.glyph(label + " +", "plus", left + 48, y, 14, 14, value < max, false, () -> set.accept(value + 1));
+        return y + 16;
     }
 
     private List<Def> listOf(Quest q, String kind) {
@@ -406,23 +526,23 @@ final class QuestPanel {
         for (int i = 0; i < list.size(); i++) {
             final int idx = i;
             Def d = list.get(i);
-            ui.button(d.type, x, y, w - 30, 14, true, () -> book.open(new Modals.ListPick("Change type", typeIds(kind), s -> s, false, type -> edit(c -> {
+            ui.button(d.type, x, y, w - 30, 14, true, () -> book.open(new Modals.ListPick(Tr.t("Change type"), typeIds(kind), s -> s, false, type -> edit(c -> {
                 Def target = listOf(c, kind).get(idx);
                 target.type = type;
                 target.params = new JsonObject();
                 Schemas.applyDefaults(target, schema(kind, target));
             }))));
-            ui.button("x", x + w - 14, y, 12, 14, true, () -> edit(c -> listOf(c, kind).remove(idx)));
+            ui.glyph(Tr.t("Remove"), "cross", x + w - 14, y, 12, 14, () -> edit(c -> listOf(c, kind).remove(idx)));
             if (i > 0) {
-                ui.button("^", x + w - 28, y, 12, 14, true, () -> edit(c -> java.util.Collections.swap(listOf(c, kind), idx, idx - 1)));
+                ui.glyph(Tr.t("Move up"), "arrow_up", x + w - 28, y, 12, 14, () -> edit(c -> java.util.Collections.swap(listOf(c, kind), idx, idx - 1)));
             }
             y += 16;
             for (Schemas.Param p : schema(kind, d)) {
-                y = param(q, kind, idx, d, p, x + 4, y, w - 4);
+                y = param(book, q.id, d, p, x + 4, y, w - 4, change -> edit(c -> change.accept(listOf(c, kind).get(idx))));
             }
             y += 3;
         }
-        ui.button("+ " + title.substring(0, title.length() - 1), x, y, w, 14, true, () -> book.open(new Modals.ListPick("Add " + kind, typeIds(kind), s -> s, false, type -> edit(c -> {
+        ui.button(kind.equals("task") ? Tr.t("+ Task") : kind.equals("reward") ? Tr.t("+ Reward") : Tr.t("+ Lock"), x, y, w, 14, true, () -> book.open(new Modals.ListPick(kind.equals("task") ? Tr.t("Add task") : kind.equals("reward") ? Tr.t("Add reward") : Tr.t("Add lock"), typeIds(kind), s -> s, false, type -> edit(c -> {
             Def d = Def.of(freshId(listOf(c, kind), kind.substring(0, 1)), type);
             Schemas.applyDefaults(d, schema(kind, d));
             listOf(c, kind).add(d);
@@ -445,7 +565,8 @@ final class QuestPanel {
         }
     }
 
-    private int param(Quest q, String kind, int idx, Def d, Schemas.Param p, int x, int y, int w) {
+    /** One setting of a task, reward, lock or pool entry; {@code change} applies a change to it. */
+    static int param(BookUi book, String questId, Def d, Schemas.Param p, int x, int y, int w, Consumer<Consumer<Def>> change) {
         Ui ui = book.ui;
         Gfx g = ui.g;
         Theme th = ui.th;
@@ -464,17 +585,19 @@ final class QuestPanel {
         } else if (p.kind == Schemas.Kind.BOOL) {
             ui.checkbox(vx + 3, y + 2, 10, d.bool(p.key, false), th.color("success"));
         } else {
+            if (p.kind == Schemas.Kind.POOL && book.st.book.pool(cur) != null) {
+                cur = book.st.book.pool(cur).title;
+            }
             g.text(ui.fit(cur.isEmpty() ? "-" : cur, vw - 6, 0), vx + 3, y + 3, th.color("text"), 0);
         }
-        ui.zone(vx, y, vw, 14, b -> editParam(q, kind, idx, d, p), null);
+        ui.zone(vx, y, vw, 14, b -> editParam(book, questId, d, p, change), null);
         return y + 16;
     }
 
-    private void editParam(Quest q, String kind, int idx, Def d, Schemas.Param p) {
+    private static void editParam(BookUi book, String questId, Def d, Schemas.Param p, Consumer<Consumer<Def>> change) {
         switch (p.kind) {
             case BOOL:
-                edit(c -> {
-                    Def t = listOf(c, kind).get(idx);
+                change.accept(t -> {
                     t.params.addProperty(p.key, !t.bool(p.key, false));
                 });
                 break;
@@ -488,12 +611,11 @@ final class QuestPanel {
                     }
                 }
                 final String next = opts[(at + 1) % opts.length];
-                edit(c -> listOf(c, kind).get(idx).params.addProperty(p.key, next));
+                change.accept(t -> t.params.addProperty(p.key, next));
                 break;
             }
             case NUMBER:
-                book.open(new Modals.Prompt(p.label, d.params.has(p.key) ? d.str(p.key, "") : p.def, true, text -> edit(c -> {
-                    Def t = listOf(c, kind).get(idx);
+                book.open(new Modals.Prompt(p.label, d.params.has(p.key) ? d.str(p.key, "") : p.def, true, text -> change.accept(t -> {
                     try {
                         t.params.addProperty(p.key, Long.parseLong(text.trim().split("\\.")[0]));
                     } catch (NumberFormatException e) {
@@ -502,12 +624,11 @@ final class QuestPanel {
                 })));
                 break;
             case ITEM:
-                book.open(new Modals.ItemPick(d.item(p.key), true, spec -> edit(c -> listOf(c, kind).get(idx).params.add(p.key, spec.toJson()))));
+                book.open(new Modals.ItemPick(d.item(p.key), true, spec -> change.accept(t -> t.params.add(p.key, spec.toJson()))));
                 break;
             case REGISTRY:
                 book.open(new Modals.ListPick(p.label, ClientEnv.Holder.get().ids(p.ref), s -> s, true,
-                        v -> edit(c -> {
-                            Def t = listOf(c, kind).get(idx);
+                        v -> change.accept(t -> {
                             if (v.isEmpty()) {
                                 t.params.remove(p.key);
                             } else {
@@ -515,22 +636,32 @@ final class QuestPanel {
                             }
                         })));
                 break;
+            case POOL: {
+                List<String> pools = new ArrayList<>();
+                book.st.book.pools.forEach(pool -> pools.add(pool.id));
+                if (pools.isEmpty()) {
+                    book.open(new PoolModals.Pools());
+                    break;
+                }
+                book.open(new Modals.ListPick(p.label, pools, id -> book.st.book.pool(id) == null ? id : book.st.book.pool(id).title, false,
+                        v -> change.accept(t -> t.params.addProperty(p.key, v))));
+                break;
+            }
             case QUEST: {
                 List<String> ids = new ArrayList<>();
                 for (Quest o : book.st.book.allQuests()) {
-                    if (!o.id.equals(q.id)) {
+                    if (!o.id.equals(questId)) {
                         ids.add(o.id);
                     }
                 }
                 book.open(new Modals.ListPick(p.label, ids, id -> {
                     Quest o = book.st.book.quest(id);
                     return o == null ? id : o.title;
-                }, false, v -> edit(c -> listOf(c, kind).get(idx).params.addProperty(p.key, v))));
+                }, false, v -> change.accept(t -> t.params.addProperty(p.key, v))));
                 break;
             }
             default:
-                book.open(new Modals.Prompt(p.label, d.str(p.key, ""), false, text -> edit(c -> {
-                    Def t = listOf(c, kind).get(idx);
+                book.open(new Modals.Prompt(p.label, d.str(p.key, ""), false, text -> change.accept(t -> {
                     if (text.isEmpty()) {
                         t.params.remove(p.key);
                     } else {

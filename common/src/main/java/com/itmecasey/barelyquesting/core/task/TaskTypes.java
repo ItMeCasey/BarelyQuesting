@@ -79,8 +79,39 @@ public final class TaskTypes {
                 return "Find " + t.str("structure", "?");
             }
         });
+        register(new DeliveryTask("fluid"));
+        register(new DeliveryTask("energy"));
         register(new CheckmarkTask());
         register(new ScriptedTask());
+    }
+
+    /** Fluid (in mB) or energy (in FE) brought to a delivery block. */
+    private static final class DeliveryTask implements TaskType {
+        private final String id;
+
+        DeliveryTask(String id) {
+            this.id = id;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public long target(Def t) {
+            return Math.max(1, t.num("amount", 1000));
+        }
+
+        @Override
+        public boolean delivers(Def t, String kind, String what) {
+            return id.equals(kind) && (id.equals("energy") || Matchers.idMatches("fluid", t.str("fluid", "minecraft:water"), what));
+        }
+
+        @Override
+        public String describe(Def t) {
+            return id.equals("energy") ? "Deliver " + target(t) + " FE" : "Deliver " + target(t) + " mB of " + t.str("fluid", "minecraft:water");
+        }
     }
 
     private static ItemSpec itemOf(Def t) {

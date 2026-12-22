@@ -16,7 +16,7 @@ Docs: [itmecasey.com/wiki/barelyquesting](https://itmecasey.com/wiki/barelyquest
 - **Tasks:** item (hold or hand in, with tag and item-data matching), craft, obtain, kill, advancement, statistic, location, dimension, biome, structure, checkmark, and scripted.
 - **Rewards:** items, XP (points or levels) and commands, claimed by the player in the book, given to the player or to the whole team once.
 - **Teams:** everyone has their own progress; players can form teams that share it. The server owns all progress and syncs it to the clients.
-- **Themes:** a theme is JSON plus textures in a resource pack (colors, nine-slice panels and buttons, node sprites, font, sounds). F3+T reloads it. Two ship with the mod: Default and Parchment.
+- **Themes:** a theme is JSON plus textures in a resource pack (colors, nine-slice panels and buttons, node sprites, font, sounds). F3+T reloads it. Three ship with the mod: Barely Core (the default, follows your Barely Core theme), Classic and Parchment.
 - **Editor:** drag nodes, add and link quests, edit every field, pick items from a searchable list, undo and redo. Edits apply to everyone online at once and are saved as files. Permission gated: operators, creative players, or names on the editor list.
 - **Storage:** readable JSON under `config/barelyquesting/` (`book.json` and one file per chapter in `chapters/`), so it diffs and hand-edits well. Settings are in `config/barelyquesting-common.toml` and `config/barelyquesting-client.toml`. Progress is per world.
 - **Player UI:** the J key or the craftable Quest Book item opens the book; a HUD tracker shows pinned quests; toasts and sounds follow the theme; `/barelyquesting` (alias `/bq`) has `open`, `edit`, `reload`, `complete`, `reset`, `import` and `editor`.
@@ -26,7 +26,7 @@ Docs: [itmecasey.com/wiki/barelyquesting](https://itmecasey.com/wiki/barelyquest
 
 ## Install
 
-Put the jar for your loader and Minecraft version in `mods/`. The mod is needed on the server and on every client. No other mod is required.
+Put the jar for your loader and Minecraft version in `mods/`. The mod is needed on the server and on every client. It needs [Barely Core](https://www.curseforge.com/minecraft/mc-mods/barely-core).
 
 ## Build
 

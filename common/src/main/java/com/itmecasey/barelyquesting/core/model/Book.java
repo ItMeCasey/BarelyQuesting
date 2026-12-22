@@ -19,6 +19,30 @@ public final class Book {
 
     public String title = "Quest Book";
     public final List<Chapter> chapters = new ArrayList<>();
+    /** Shared by the choice and random rewards of every chapter. */
+    public final List<RewardPool> pools = new ArrayList<>();
+
+    public RewardPool pool(String id) {
+        for (RewardPool p : pools) {
+            if (p.id.equals(id)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /** Reads the {@code reward_pools} of a book header. */
+    public void readPools(JsonObject header) {
+        pools.clear();
+        for (JsonElement e : Json.arr(header, "reward_pools")) {
+            if (e.isJsonObject()) {
+                RewardPool p = RewardPool.fromJson(e.getAsJsonObject());
+                if (!p.id.isEmpty() && pool(p.id) == null) {
+                    pools.add(p);
+                }
+            }
+        }
+    }
 
     public Chapter chapter(String id) {
         for (Chapter c : chapters) {
@@ -112,6 +136,11 @@ public final class Book {
             order.add(c.id);
         }
         o.add("chapters", order);
+        if (!pools.isEmpty()) {
+            JsonArray a = new JsonArray();
+            pools.forEach(p -> a.add(p.toJson()));
+            o.add("reward_pools", a);
+        }
         return o;
     }
 
@@ -129,6 +158,7 @@ public final class Book {
     public static Book fromJson(JsonObject o) {
         Book b = new Book();
         b.title = Json.str(o, "title", b.title);
+        b.readPools(o);
         for (JsonElement e : Json.arr(o, "chapters")) {
             if (e.isJsonObject()) {
                 b.chapters.add(Chapter.fromJson(e.getAsJsonObject()));

@@ -1,5 +1,9 @@
 package com.itmecasey.barelyquesting.compat;
 
+import com.itmecasey.barelycore.api.client.Canvas;
+import com.itmecasey.barelycore.api.client.Panels;
+import com.itmecasey.barelycore.api.client.Themes;
+import com.itmecasey.barelycore.api.gui.Glyph;
 import com.itmecasey.barelyquesting.core.model.ItemSpec;
 import com.itmecasey.barelyquesting.ui.Gfx;
 import java.util.ArrayList;
@@ -88,8 +92,23 @@ public final class GfxImpl implements Gfx {
     }
 
     @Override
+    public void line(double x0, double y0, double x1, double y1, double thickness, int argb) {
+        double length = Math.hypot(x1 - x0, y1 - y0);
+        if (length <= 0) {
+            return;
+        }
+        g.pose().pushPose();
+        g.pose().translate(x0, y0, 0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.atan2(y1 - y0, x1 - x0)));
+        g.pose().translate(0, -thickness / 2, 0);
+        g.pose().scale((float) length, (float) thickness, 1f);
+        g.fill(0, 0, 1, 1, argb);
+        g.pose().popPose();
+    }
+
+    @Override
     public void text(String s, int x, int y, int argb, int style) {
-        g.drawString(mc.font, component(s, style), x, y, argb, (style & SHADOW) != 0);
+        g.drawString(mc.font, component(s, style), x, y, argb, Gfx.shadowed(argb, style));
     }
 
     @Override
@@ -209,5 +228,51 @@ public final class GfxImpl implements Gfx {
         } else {
             font = FONTS.computeIfAbsent(fontId, f -> Style.EMPTY.withFont(Mc.id(f)));
         }
+    }
+
+    @Override
+    public boolean coreElement(String element, int x, int y, int w, int h) {
+        Canvas canvas = Canvas.of(g);
+        switch (element) {
+            case "panel":
+                Panels.panel(canvas, x, y, w, h);
+                return true;
+            case "header":
+                return true;
+            case "panel_inset":
+            case "bar":
+                Panels.field(canvas, x, y, w, h);
+                return true;
+            case "slot":
+                if (w == Panels.SLOT && h == Panels.SLOT) {
+                    Panels.slot(canvas, x, y);
+                } else {
+                    Panels.field(canvas, x, y, w, h);
+                }
+                return true;
+            case "button":
+            case "button_hover":
+            case "tab":
+            case "tab_selected":
+                Panels.button(canvas, x, y, w, h, element.equals("button_hover"), element.equals("tab_selected"));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    @Override
+    public void glyph(String name, int x, int y, int w, int h, int argb) {
+        Canvas.of(g).glyphIn(Glyph.named(name), x, y, w, h, argb);
+    }
+
+    /** A color of the player's Barely Core theme by its key; null when Core has none of that name. */
+    public static Integer coreColor(String key) {
+        for (com.itmecasey.barelycore.api.theme.Theme.Color color : com.itmecasey.barelycore.api.theme.Theme.Color.values()) {
+            if (color.key().equals(key)) {
+                return Themes.current().color(color);
+            }
+        }
+        return null;
     }
 }

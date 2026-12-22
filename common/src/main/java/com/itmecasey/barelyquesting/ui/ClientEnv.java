@@ -43,9 +43,19 @@ public interface ClientEnv {
     default void openUrl(String url) {
     }
 
+    /** The loaded translation of a lang key, or null when there is none. */
+    default String translate(String key) {
+        return null;
+    }
+
     /** The player's own name, or empty. */
     default String playerName() {
         return "";
+    }
+
+    /** Whether the player has the game's advanced tooltips on (F3+H). */
+    default boolean advancedTooltips() {
+        return false;
     }
 
     /** A stand-in used before the game installs the real one, and in tests. */

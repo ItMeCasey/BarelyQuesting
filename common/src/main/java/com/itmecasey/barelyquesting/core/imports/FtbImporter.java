@@ -9,6 +9,7 @@ import com.itmecasey.barelyquesting.core.model.Chapter;
 import com.itmecasey.barelyquesting.core.model.Def;
 import com.itmecasey.barelyquesting.core.model.ItemSpec;
 import com.itmecasey.barelyquesting.core.model.Quest;
+import com.itmecasey.barelyquesting.core.model.RewardPool;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -29,6 +30,9 @@ import java.util.stream.Stream;
 public final class FtbImporter {
     public final List<Chapter> chapters = new ArrayList<>();
     public final List<String> skipped = new ArrayList<>();
+    public final List<RewardPool> pools = new ArrayList<>();
+    /** FTB Quests table id (16 hex digits) to our pool. */
+    private final Map<String, RewardPool> tables = new HashMap<>();
     private final Map<String, String> ids = new HashMap<>();
     private final Map<String, String> lang = new HashMap<>();
     private final Book target;
@@ -89,6 +93,14 @@ public final class FtbImporter {
         for (JsonObject c : parsed) {
             for (JsonElement q : Json.arr(c, "quests")) {
                 ids.put(Json.str(q.getAsJsonObject(), "id", ""), freshId());
+            }
+        }
+        if (Files.isDirectory(path)) {
+            for (Path f : listSnbt(path.resolve("reward_tables"))) {
+                JsonElement e = Snbt.parse(Files.readString(f, StandardCharsets.UTF_8));
+                if (e.isJsonObject()) {
+                    table(e.getAsJsonObject(), Json.str(e.getAsJsonObject(), "id", ""), f.getFileName().toString().replace(".snbt", ""));
+                }
             }
         }
         for (JsonObject c : parsed) {
@@ -183,7 +195,10 @@ public final class FtbImporter {
         }
         q.description = text + (desc == null ? "" : desc);
         q.optional = Json.bool(o, "optional", false);
-        q.hidden = Json.bool(o, "hide", false);
+        rules(o, q);
+        if (o.has("size") && o.get("size").isJsonPrimitive() && o.get("size").getAsDouble() > 0) {
+            q.size = Math.max(0.5, Math.min(4, o.get("size").getAsDouble()));
+        }
         for (JsonElement d : Json.arr(o, "dependencies")) {
             String mapped = ids.get(d.getAsString());
             if (mapped != null) {
@@ -217,6 +232,31 @@ public final class FtbImporter {
             q.title = q.icon.id().substring(q.icon.id().indexOf(':') + 1).replace('_', ' ');
         }
         return q;
+    }
+
+    /** Dependency rules, visibility and repeating. */
+    private static void rules(JsonObject o, Quest q) {
+        String need = Json.str(o, "dependency_requirement", "all_completed");
+        q.dependenciesStarted = need.endsWith("_started");
+        q.minDependencies = Math.max(0, Json.integer(o, "min_required_dependencies", need.startsWith("one_") ? 1 : 0));
+        q.maxBranches = Math.max(0, Json.integer(o, "max_completable_dependents", 0));
+        q.repeat = flag(o, "can_repeat");
+        q.repeatAfter = Math.max(0, Json.lng(o, "repeat_cooldown", 0));
+        q.hideLines = flag(o, "hide_dependency_lines");
+        q.hideDetails = flag(o, "hide_details_until_startable");
+        if (Json.bool(o, "invisible", false)) {
+            q.visibility = Quest.SHOW_DONE;
+        } else if (Json.bool(o, "hide", false) || flag(o, "hide_until_deps_complete")) {
+            q.visibility = Quest.SHOW_READY;
+        } else if (flag(o, "hide_until_deps_visible")) {
+            q.visibility = Quest.SHOW_NEAR;
+        }
+    }
+
+    /** FTB Quests writes its three-way settings as a boolean when set and leaves them out otherwise. */
+    private static boolean flag(JsonObject o, String key) {
+        JsonElement e = o.get(key);
+        return e != null && e.isJsonPrimitive() && (e.getAsString().equals("true") || e.getAsString().equals("1") || e.getAsString().equals("1b"));
     }
 
     /** {@code "minecraft:stone"}, {@code {id: "minecraft:stone", Count: 2b}} or {@code {item: ..., count: 2}}. */
@@ -267,12 +307,53 @@ public final class FtbImporter {
                 return Def.of(id, "structure").with("structure", Json.str(o, "structure", ""));
             case "stat":
                 return Def.of(id, "statistic").with("stat_type", "custom").with("stat", Json.str(o, "stat", "")).with("value", Json.lng(o, "value", 1));
+            case "fluid": {
+                JsonElement f = o.get("fluid");
+                JsonObject stack = f != null && f.isJsonObject() ? f.getAsJsonObject() : new JsonObject();
+                String fluid = f != null && f.isJsonPrimitive() ? f.getAsString() : Json.str(stack, "id", Json.str(stack, "FluidName", "minecraft:water"));
+                return Def.of(id, "fluid").with("fluid", fluid).with("amount", Json.lng(o, "amount", Json.lng(stack, "amount", Json.lng(stack, "Amount", 1000))));
+            }
+            case "forge_energy":
+            case "energy":
+                return Def.of(id, "energy").with("amount", Json.lng(o, "value", 1000));
             case "checkmark":
                 return Def.of(id, "checkmark").with("text", Json.str(o, "title", "Check this off"));
             default:
                 skipped.add("task " + type);
                 return Def.of(id, "checkmark").with("text", "Imported task (" + type + "): do it, then check it off");
         }
+    }
+
+    private RewardPool table(JsonObject o, String rawId, String fallback) {
+        String title = plain(Json.str(o, "title", lang.getOrDefault("reward_table." + rawId + ".title", TITLE.apply(fallback))));
+        String base = Book.slug(title).isEmpty() ? "pool" : Book.slug(title);
+        String id = base;
+        for (int n = 2; target.pool(id) != null || known(id); n++) {
+            id = base + "_" + n;
+        }
+        RewardPool pool = new RewardPool(id);
+        pool.title = title;
+        for (JsonElement e : Json.arr(o, "rewards")) {
+            Def d = e.isJsonObject() ? reward(e.getAsJsonObject(), "e" + pool.entries.size()) : null;
+            if (d != null && !com.itmecasey.barelyquesting.core.progress.Rewards.pooled(d)) {
+                JsonElement w = e.getAsJsonObject().get("weight");
+                if (w != null && w.isJsonPrimitive()) {
+                    d.with("weight", w.getAsDouble());
+                }
+                pool.entries.add(d);
+            }
+        }
+        pools.add(pool);
+        if (!rawId.isEmpty()) {
+            tables.put(rawId.toUpperCase(java.util.Locale.ROOT), pool);
+        }
+        return pool;
+    }
+
+    private static final java.util.function.UnaryOperator<String> TITLE = s -> s.replace('_', ' ');
+
+    private boolean known(String id) {
+        return pools.stream().anyMatch(p -> p.id.equals(id));
     }
 
     private Def reward(JsonObject o, String id) {
@@ -289,6 +370,22 @@ public final class FtbImporter {
                 return Def.of(id, "xp").with("amount", Json.lng(o, "xp_levels", 1)).with("unit", "levels");
             case "command":
                 return Def.of(id, "command").with("command", Json.str(o, "command", ""));
+            case "choice":
+            case "random":
+            case "loot": {
+                RewardPool pool = null;
+                if (o.has("table_id")) {
+                    pool = tables.get(String.format("%016X", Json.lng(o, "table_id", 0)));
+                }
+                if (pool == null && Json.obj(o, "table_data") != null) {
+                    pool = table(Json.obj(o, "table_data"), "", "Imported rewards");
+                }
+                if (pool == null) {
+                    skipped.add("reward " + type);
+                    return null;
+                }
+                return Def.of(id, type.equals("choice") ? "choice" : "random").with("pool", pool.id);
+            }
             default:
                 skipped.add("reward " + type);
                 return null;

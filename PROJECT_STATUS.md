@@ -1,7 +1,7 @@
 # Project Status
 <!-- status-format: 1 -->
-Updated: 2026-12-12
-Summary: Barely Questing 2026.12.1 (NeoForge and Forge 1.20.1 startup crash fix) is released, the other four Forge builds stay at 2026.11.9; it builds for all ten Forge and NeoForge targets; every build passed unit tests, the headless server self test and a real-client tour, with deeper checks (editor, teams, tasks in a live world, viewers, ModJS 2026.11.31, KubeJS reload, real FTB Quests and Better Questing books) listed per step; open: CurseForge approval.
+Updated: 2026-12-22
+Summary: Barely Questing 2026.12.3 moves to Barely Core and adds the Delivery Box, repeating quests, reward pools, shapes and translations on all ten Forge and NeoForge builds; every build passed unit tests, 50 in-game self-test checks and a real-client tour.
 Spend: none
 
 ## Fixes
@@ -47,6 +47,18 @@ Spend: none
 - [x] Unit tests for common/ in all ten modules (w:3)
 - [x] Headless self test on all ten builds (33 checks each, scripts/server_check.py) (w:4)
 - [x] Client check with frames (all ten builds: NeoForge 26.1.2 fullest; the other nine ran the tour once) (w:3)
+
+## 2026.12.3: Core, Delivery Box and richer quests
+- [x] Items, packets, config, events, keys and screens go through Barely Core on all ten builds; `check_core_usage.py --strict` passes (w:4)
+- [x] Barely Core theme by default, Core glyphs with hover names, readable on light themes (frames on NeoForge 26.3) (w:3)
+- [x] Repeats, dependency rules, visibility, reward pools with choice and random rewards (unit tests) (w:4)
+- [x] Shapes, sizes, line styles and colors, marking, copy and paste in the editor (unit tests; frames on NeoForge 26.3) (w:4)
+- [x] Delivery Box with fluid and energy tasks (50 self-test checks on all ten builds; frames on all ten) (w:4)
+- [x] Translations: every interface text has a lang key, quest text can use keys (w:2)
+- [x] Only the recipe card in BEI 2026.12.8 (#13; frame on NeoForge 26.3) (w:1)
+- [x] Client tour with frames on all ten builds (w:2)
+- [ ] Released on GitHub, Maven and CurseForge (w:1)
+- [ ] Wiki and CurseForge description updated (w:1)
 
 ## CI, release and docs
 - [x] Scripting API guide, integration matrix, reproduction fixtures and reviewed viewer frames (docs/scripting.md, docs/integrations.md, docs/frames/) (w:2)

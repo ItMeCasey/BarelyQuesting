@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "front": "barelyquesting:block/delivery_box_front",
+    "side": "barelyquesting:block/delivery_box_side",
+    "top": "barelyquesting:block/delivery_box_top",
+    "bottom": "barelyquesting:block/delivery_box_side"
+  }
+}

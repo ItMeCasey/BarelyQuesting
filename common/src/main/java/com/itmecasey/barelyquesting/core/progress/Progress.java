@@ -23,10 +23,27 @@ public final class Progress {
         public boolean started;
         public boolean complete;
         public long completedAt;
+        /** How often the quest was completed, repeats included. */
+        public int times;
         /** Reward ids claimed for the whole team. */
         public final Set<String> teamClaimed = new HashSet<>();
         /** Reward ids claimed per player (uuid string). */
         public final Map<String, Set<String>> playerClaimed = new HashMap<>();
+
+        /** Completed now or, for a repeating quest, in an earlier round. */
+        public boolean everComplete() {
+            return complete || times > 0;
+        }
+
+        /** Begins a repeating quest's next round. */
+        void restart() {
+            times = Math.max(1, times);
+            tasks.clear();
+            started = false;
+            complete = false;
+            teamClaimed.clear();
+            playerClaimed.clear();
+        }
 
         public long task(String id) {
             return tasks.getOrDefault(id, 0L);
@@ -53,6 +70,9 @@ public final class Progress {
             if (complete) {
                 o.addProperty("complete", true);
                 o.addProperty("completed_at", completedAt);
+            }
+            if (times > 1 || times > 0 && !complete) {
+                o.addProperty("times", times);
             }
             if (!teamClaimed.isEmpty()) {
                 JsonArray a = new JsonArray();
@@ -82,6 +102,7 @@ public final class Progress {
             q.started = Json.bool(o, "started", false);
             q.complete = Json.bool(o, "complete", false);
             q.completedAt = Json.lng(o, "completed_at", 0);
+            q.times = Json.integer(o, "times", q.complete ? 1 : 0);
             for (JsonElement e : Json.arr(o, "team_claimed")) {
                 q.teamClaimed.add(e.getAsString());
             }

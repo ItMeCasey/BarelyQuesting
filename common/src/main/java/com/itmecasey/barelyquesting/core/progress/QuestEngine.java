@@ -2,7 +2,9 @@ package com.itmecasey.barelyquesting.core.progress;
 
 import com.itmecasey.barelyquesting.core.model.Book;
 import com.itmecasey.barelyquesting.core.model.Def;
+import com.itmecasey.barelyquesting.core.model.ItemSpec;
 import com.itmecasey.barelyquesting.core.model.Quest;
+import com.itmecasey.barelyquesting.core.model.RewardPool;
 import com.itmecasey.barelyquesting.core.task.TaskEvent;
 import com.itmecasey.barelyquesting.core.task.TaskType;
 import com.itmecasey.barelyquesting.core.task.TaskTypes;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.random.RandomGenerator;
 
 /**
  * The server-side rules: which quests are open, how tasks advance, when a quest is complete, and what claiming does. It talks to the
@@ -55,6 +58,12 @@ public final class QuestEngine {
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Set<String> dirtyTeams = new HashSet<>();
     private boolean progressDirty;
+    private RandomGenerator random = new java.util.Random();
+
+    /** Replaces the dice for tests. */
+    public void random(RandomGenerator dice) {
+        this.random = dice;
+    }
 
     public QuestEngine(Book book, TeamManager teams, Progress progress, Host host) {
         this.book = book;
@@ -109,13 +118,65 @@ public final class QuestEngine {
         return type == null ? 1 : type.target(task);
     }
 
-    /** True if every dependency is complete and no lock is closed. */
-    public boolean isUnlocked(String teamId, Quest q) {
+    /** Whether the quest was completed, now or in an earlier round of a repeating quest. */
+    public boolean everComplete(String teamId, String questId) {
+        Progress.QuestProgress p = progress.get(teamId, questId);
+        return p != null && p.everComplete();
+    }
+
+    /** Whether {@code dep} counts for {@code q}: completed, or started when the quest says that is enough. */
+    public boolean dependencyMet(String teamId, Quest q, String dep) {
+        Progress.QuestProgress p = progress.get(teamId, dep);
+        return p != null && (p.everComplete() || q.dependenciesStarted && p.started);
+    }
+
+    /** Whether enough of the quest's dependencies are met. {@code optionalToo} counts optional quests like the others. */
+    private boolean dependenciesMet(String teamId, Quest q, boolean optionalToo) {
+        int met = 0;
+        int total = 0;
+        boolean all = true;
         for (String dep : q.dependencies) {
             Quest d = book.quest(dep);
-            if (d != null && !d.optional && !isComplete(teamId, dep)) {
-                return false;
+            if (d == null) {
+                continue;
             }
+            total++;
+            if (dependencyMet(teamId, q, dep)) {
+                met++;
+            } else if (optionalToo || !d.optional) {
+                all = false;
+            }
+        }
+        return q.minDependencies > 0 ? met >= Math.min(q.minDependencies, total) : all;
+    }
+
+    /** Whether a quest before this one allows only so many branches and others were completed first. */
+    public boolean branchClosed(String teamId, Quest q) {
+        if (everComplete(teamId, q.id)) {
+            return false;
+        }
+        for (String dep : q.dependencies) {
+            Quest d = book.quest(dep);
+            if (d == null || d.maxBranches <= 0) {
+                continue;
+            }
+            int done = 0;
+            for (Quest other : book.allQuests()) {
+                if (other != q && other.dependencies.contains(dep) && everComplete(teamId, other.id)) {
+                    done++;
+                }
+            }
+            if (done >= d.maxBranches) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True if enough dependencies are met, its branch is open and no lock is closed. */
+    public boolean isUnlocked(String teamId, Quest q) {
+        if (!dependenciesMet(teamId, q, false) || branchClosed(teamId, q)) {
+            return false;
         }
         for (Def lock : q.locks) {
             Rewards.LockType type = Rewards.lock(lock.type);
@@ -151,17 +212,53 @@ public final class QuestEngine {
         return reward.str("scope", "player").equals("team");
     }
 
-    /** Whether the quest should show on a client for this team (hidden quests wait for their dependencies). */
+    /** Whether the quest should show on a client for this team; see {@link Quest#visibility}. */
     public boolean isVisible(String teamId, Quest q) {
-        if (!q.hidden) {
+        if (q.visibility.equals(Quest.SHOW_ALWAYS) || everComplete(teamId, q.id)) {
             return true;
         }
-        for (String dep : q.dependencies) {
-            if (!isComplete(teamId, dep)) {
-                return false;
+        if (q.visibility.equals(Quest.SHOW_DONE)) {
+            return false;
+        }
+        if (dependenciesMet(teamId, q, true)) {
+            return true;
+        }
+        if (q.visibility.equals(Quest.SHOW_NEAR)) {
+            for (String dep : q.dependencies) {
+                Quest d = book.quest(dep);
+                if (d != null && dependenciesMet(teamId, d, false)) {
+                    return true;
+                }
             }
         }
-        return true;
+        return false;
+    }
+
+    /** Milliseconds until a completed repeating quest may start over; 0 when only unclaimed rewards hold it back. */
+    public long repeatWait(String teamId, Quest q) {
+        Progress.QuestProgress p = progress.get(teamId, q.id);
+        return p == null || !p.complete ? 0 : Math.max(0, p.completedAt + q.repeatAfter * 1000 - host.nowMillis());
+    }
+
+    public int timesCompleted(String teamId, String questId) {
+        Progress.QuestProgress p = progress.get(teamId, questId);
+        return p == null ? 0 : p.complete ? Math.max(1, p.times) : p.times;
+    }
+
+    /** Starts a repeating quest over once its time is up and every member who is online has claimed the rewards. */
+    private void repeat(String teamId, Quest q) {
+        Progress.QuestProgress p = progress.get(teamId, q.id);
+        TeamManager.Team team = teams.team(teamId);
+        if (!q.repeat || team == null || p == null || !p.complete || repeatWait(teamId, q) > 0) {
+            return;
+        }
+        for (UUID m : team.members) {
+            if (host.online(m) != null && !allClaimed(teamId, m, q, p)) {
+                return;
+            }
+        }
+        p.restart();
+        markDirty(teamId);
     }
 
     // ---- progress changes ----
@@ -195,6 +292,7 @@ public final class QuestEngine {
     public void poll(PlayerView player) {
         String teamId = teams.teamOf(player.uuid()).id;
         for (Quest q : book.allQuests()) {
+            repeat(teamId, q);
             if (!isOpen(teamId, q)) {
                 continue;
             }
@@ -273,6 +371,7 @@ public final class QuestEngine {
         p.complete = true;
         p.started = true;
         p.completedAt = host.nowMillis();
+        p.times++;
         markDirty(teamId);
         TeamManager.Team team = teams.team(teamId);
         if (team != null) {
@@ -352,6 +451,46 @@ public final class QuestEngine {
         return taken;
     }
 
+    /**
+     * Brings fluid or energy to the team's open quests, in book order, and returns how much they took. {@code simulate} only asks.
+     */
+    public long deliver(String teamId, String kind, String what, long amount, boolean simulate) {
+        return deliver(teamId, amount, simulate, t -> {
+            TaskType type = TaskTypes.get(t.type);
+            return type != null && type.delivers(t, kind, what);
+        });
+    }
+
+    /** Like {@link #deliver(String, String, String, long, boolean)} for items: the tasks that ask players to hand items in. */
+    public long deliverItems(String teamId, java.util.function.Predicate<ItemSpec> matches, long amount, boolean simulate) {
+        return deliver(teamId, amount, simulate, t -> {
+            TaskType type = TaskTypes.get(t.type);
+            return type != null && type.submits(t) && t.params.has("item") && matches.test(t.item("item"));
+        });
+    }
+
+    private long deliver(String teamId, long amount, boolean simulate, java.util.function.Predicate<Def> wanted) {
+        long left = amount;
+        for (Quest q : book.allQuests()) {
+            for (Def t : q.tasks) {
+                if (left <= 0) {
+                    return amount;
+                }
+                if (!wanted.test(t) || !isOpen(teamId, q)) {
+                    continue;
+                }
+                long take = Math.min(left, targetOf(t) - taskProgress(teamId, q.id, t.id));
+                if (take > 0) {
+                    left -= take;
+                    if (!simulate) {
+                        addProgress(teamId, q, t, take);
+                    }
+                }
+            }
+        }
+        return amount - left;
+    }
+
     /** The player ticks off a manual task. */
     public boolean check(PlayerView player, String questId, String taskId) {
         Quest q = book.quest(questId);
@@ -370,6 +509,39 @@ public final class QuestEngine {
 
     /** Claims one reward ({@code rewardId}) or every unclaimed reward (null) of a completed quest; returns how many were given. */
     public int claim(PlayerView player, String questId, String rewardId) {
+        return claim(player, questId, rewardId, null);
+    }
+
+    /** The reward definitions a claim hands out: the reward itself or the entries drawn from its pool. Empty when it cannot be given. */
+    private List<Def> drawn(Def r, String choice) {
+        if (!Rewards.pooled(r)) {
+            return List.of(r);
+        }
+        RewardPool pool = book.pool(r.str("pool", ""));
+        List<Def> out = new ArrayList<>();
+        if (pool == null) {
+            return out;
+        }
+        if (r.type.equals(Rewards.CHOICE)) {
+            Def picked = choice == null ? null : pool.entry(choice);
+            if (picked != null) {
+                out.add(picked);
+            }
+        } else {
+            for (long i = Math.min(64, Math.max(1, r.num("draws", 1))); i > 0; i--) {
+                Def d = pool.draw(random);
+                if (d != null) {
+                    out.add(d);
+                }
+            }
+        }
+        // A pool inside a pool could go on forever.
+        out.removeIf(d -> Rewards.pooled(d) || Rewards.reward(d.type) == null);
+        return out;
+    }
+
+    /** Like {@link #claim(PlayerView, String, String)}; {@code choice} is the picked entry of a choice reward's pool. */
+    public int claim(PlayerView player, String questId, String rewardId, String choice) {
         Quest q = book.quest(questId);
         String teamId = teams.teamOf(player.uuid()).id;
         Progress.QuestProgress p = progress.get(teamId, questId);
@@ -387,7 +559,8 @@ public final class QuestEngine {
                 continue;
             }
             Rewards.RewardType type = Rewards.reward(r.type);
-            if (type == null) {
+            List<Def> gifts = type == null ? List.of() : drawn(r, choice);
+            if (gifts.isEmpty()) {
                 continue;
             }
             if (team) {
@@ -395,7 +568,9 @@ public final class QuestEngine {
             } else {
                 p.playerClaimed.computeIfAbsent(who, k -> new HashSet<>()).add(r.id);
             }
-            type.give(r, player);
+            for (Def d : gifts) {
+                Rewards.reward(d.type).give(d, player);
+            }
             given++;
             for (Listener l : listeners) {
                 l.questClaimed(teamId, player.uuid(), q, r);

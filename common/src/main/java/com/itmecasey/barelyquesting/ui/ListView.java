@@ -21,7 +21,7 @@ final class ListView {
 
     ListView(BookUi book) {
         this.book = book;
-        search.placeholder = "Search quests";
+        search.placeholder = Tr.t("Search quests");
         search.maxLength = 60;
     }
 
@@ -52,7 +52,7 @@ final class ListView {
                 if (!book.st.isVisible(q) || book.st.status(q) != s) {
                     continue;
                 }
-                if (!filter.isEmpty() && !q.title.toLowerCase(Locale.ROOT).contains(filter)) {
+                if (!filter.isEmpty() && !Tr.text(q.title).toLowerCase(Locale.ROOT).contains(filter)) {
                     continue;
                 }
                 group.add(q);
@@ -82,22 +82,22 @@ final class ListView {
         ui.unclip();
         ui.scrollbar(x + w - 6, top, viewH, viewH, contentH, scroll);
         if (rows.isEmpty()) {
-            g.text(filter.isEmpty() ? "" : "No quest matches.", x + 10, top + 8, th.color("text_muted"), 0);
+            g.text(filter.isEmpty() ? "" : Tr.t("No quest matches."), x + 10, top + 8, th.color("text_muted"), 0);
         }
     }
 
     private static String label(Status s) {
         switch (s) {
             case COMPLETE:
-                return "Ready to claim";
+                return Tr.t("Ready to claim");
             case IN_PROGRESS:
-                return "In progress";
+                return Tr.t("In progress");
             case AVAILABLE:
-                return "Available";
+                return Tr.t("Available");
             case CLAIMED:
-                return "Done";
+                return Tr.t("Done");
             default:
-                return "Locked";
+                return Tr.t("Locked");
         }
     }
 
@@ -114,7 +114,7 @@ final class ListView {
         int tc = s == Status.LOCKED ? th.color("text_muted") : th.color("text");
         String right = progressText(q);
         int rw = g.textWidth(right, 0);
-        g.text(ui.fit(q.title, w - 44 - rw, 0), x + 40, y + 7, tc, done ? Gfx.STRIKE & 0 : 0);
+        g.text(ui.fit(Tr.text(q.title), w - 44 - rw, 0), x + 40, y + 7, tc, done ? Gfx.STRIKE & 0 : 0);
         g.text(right, x + w - rw - 4, y + 7, th.color("text_muted"), 0);
         ui.zone(x, y, w, ROW - 2, b -> {
             g.sound(th.sound("click"), 1.0f);

@@ -18,9 +18,12 @@ import java.util.Map;
  *   "colors": { "background": "#e0f4ecd4", "text": "#3b2a1a", ... },
  *   "sprites": { "panel": { "texture": "barelyquesting:textures/gui/parchment/panel.png", "size": [32, 32], "border": [6, 6, 6, 6] } },
  *   "sounds": { "click": "minecraft:ui.button.click" },
- *   "node_size": 26
+ *   "node_size": 26, "core": false
  * }
  * </pre>
+ *
+ * {@code "core": true} takes the colors and the look of panels, buttons and slots from the player's Barely Core theme, except for the
+ * colors and sprites the file sets itself.
  *
  * Sprite names: {@code panel}, {@code panel_inset}, {@code button}, {@code button_hover}, {@code button_off}, {@code tab},
  * {@code tab_selected}, {@code slot}, {@code bar}, {@code bar_fill}, {@code node_locked}, {@code node_available},
@@ -83,6 +86,10 @@ public final class Theme {
     public int nodeSize = 26;
     /** Spacing of the line grid behind the quest graph, in graph cells (one cell is one step of a quest's x or y). Used when the color `grid` has any alpha. */
     public int gridCells = 2;
+    /** Follows the player's Barely Core theme. */
+    public boolean core;
+    /** Barely Core's current colors by key; set by the client. */
+    public static java.util.function.Function<String, Integer> coreColors = key -> null;
     private final Map<String, Integer> colors = new HashMap<>();
     private final Map<String, Sprite> sprites = new HashMap<>();
     private final Map<String, String> sounds = new HashMap<>();
@@ -141,8 +148,53 @@ public final class Theme {
         if (c != null) {
             return c;
         }
+        if (core) {
+            Integer live = coreColor(key);
+            if (live != null) {
+                return live;
+            }
+        }
         Integer f = fallback.colors.get(key);
         return f == null ? 0xFFFF00FF : f;
+    }
+
+    /** What a color of the book is in Barely Core's theme; null for the ones Core has no word for. */
+    private static Integer coreColor(String key) {
+        switch (key) {
+            case "panel":
+            case "header":
+            case "button_off":
+                return coreColors.apply("panel");
+            case "panel_edge":
+            case "line":
+                return coreColors.apply("border");
+            case "panel_inset":
+            case "slot":
+                return coreColors.apply("slot");
+            case "button":
+            case "button_hover":
+            case "tab":
+            case "tab_selected":
+                return coreColors.apply("button");
+            case "text":
+            case "title":
+                return coreColors.apply("text");
+            case "text_muted":
+                return coreColors.apply("text_muted");
+            case "accent":
+            case "node_selected":
+                return coreColors.apply("accent");
+            case "bar":
+                return coreColors.apply("track");
+            case "danger":
+            case "success": {
+                Integer panel = coreColors.apply("panel");
+                // On a light panel the usual red and green are too pale to read.
+                return panel == null || (panel >> 8 & 0xFF) < 0x90 ? null : key.equals("danger") ? 0xFFB02A2A : 0xFF23793A;
+            }
+            default:
+                return null;
+        }
     }
 
     public String sound(String key) {
@@ -159,6 +211,7 @@ public final class Theme {
         t.author = Json.str(o, "author", "");
         t.font = Json.str(o, "font", "");
         t.nodeSize = Math.max(16, Math.min(48, Json.integer(o, "node_size", 26)));
+        t.core = Json.bool(o, "core", false);
         t.gridCells = Math.max(1, Math.min(8, Json.integer(o, "grid_cells", 2)));
         JsonObject colors = Json.obj(o, "colors");
         if (colors != null) {
@@ -201,6 +254,13 @@ public final class Theme {
         Sprite s = sprites.get(element);
         if (s != null) {
             drawSprite(g, s, x, y, w, h);
+            return;
+        }
+        if (core && g.coreElement(element, x, y, w, h)) {
+            if (element.equals("slot") || element.equals("bar")) {
+                // These sit on an inset of the same color.
+                g.outline(x, y, w, h, color("panel_edge"));
+            }
             return;
         }
         switch (element) {

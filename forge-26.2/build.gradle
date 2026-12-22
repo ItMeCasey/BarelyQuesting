@@ -51,7 +51,7 @@ dependencies {
 // Fills in mods.toml from gradle.properties, the same way the other layers fill in their metadata.
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     var replaceProperties = [
-        minecraft_version: minecraft_version, forge_version: forge_version,
+        barelycore_version: barelycore_version, minecraft_version: minecraft_version, forge_version: forge_version,
         mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
         mod_authors: mod_authors, mod_description: mod_description,
     ]
@@ -74,3 +74,18 @@ dependencies {
     testImplementation "org.mozilla:rhino:1.7.15"
 }
 tasks.withType(Test).configureEach { useJUnitPlatform() }
+
+// Barely Core, from the studio Maven. The login comes from the environment in CI and from the user's gradle.properties on a PC.
+repositories {
+    def imcUser = System.getenv('IMC_MAVEN_USER') ?: project.findProperty('imcMavenUser')
+    def imcPass = System.getenv('IMC_MAVEN_PASSWORD') ?: project.findProperty('imcMavenPassword')
+    maven {
+        name = 'ItMeCasey'
+        url = 'https://itmecasey.com/maven'
+        if (imcUser && imcPass) credentials { username = imcUser; password = imcPass }
+        content { includeGroup 'com.itmecasey' }
+    }
+}
+dependencies {
+    implementation "com.itmecasey:barelycore:${minecraft_version}-forge-${barelycore_version}"
+}

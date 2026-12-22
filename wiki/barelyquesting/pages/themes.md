@@ -2,7 +2,7 @@
 title: Themes
 summary: Change the look of the book with a resource pack.
 ---
-Open **Themes** in the book to choose one. **Default** is a dark panel style drawn with plain fills; **Parchment** is warm paper drawn with sprites. Add more with a resource pack and press F3+T.
+Open **Themes** in the book to choose one. **Barely Core** (the default) follows the theme chosen in Barely Core; **Classic** is the dark panel style of earlier versions; **Parchment** is warm paper drawn with sprites. Add more with a resource pack and press F3+T.
 
 ## Making a theme
 
@@ -22,6 +22,8 @@ Open **Themes** in the book to choose one. **Default** is a dark panel style dra
   "sounds": { "click": "minecraft:ui.button.click", "complete": "minecraft:entity.player.levelup" }
 }
 ```
+
+`"core": true` takes every color and panel you do not set from the player's Barely Core theme.
 
 Anything you leave out falls back to the built-in values, so a theme can be a few colors. Colors are `#RRGGBB` or `#AARRGGBB`. Sprites are a texture, its size, an optional `region` and nine-slice `border` values (left, top, right, bottom).
 

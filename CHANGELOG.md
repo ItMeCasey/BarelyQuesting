@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026.12.3 (every build)
+
+- Barely Core is now required. The book uses your Barely Core theme by default and Core's icons on its buttons, each with its name on hover. The old look is still there as **Classic**.
+- New block: **Delivery Box**. It takes items, fluid and energy for the open quests of the team that placed it, by hand, hopper, pipe or cable, and only as much as is still needed.
+- New tasks: `fluid` and `energy`, handed in at a Delivery Box. `item` tasks with **Submit** can be handed in there too.
+- Quests can repeat, right away or after a time.
+- Reward pools: a reward can let the player choose one entry, or give random ones by weight.
+- Dependencies: any number of them can be enough, started can be enough, and a quest can limit how many of its branches are taken.
+- Quests can be shown always, when a quest before them opens, when unlocked or when completed, and can hide their lines or details.
+- Six quest shapes, any size from 50% to 400%, and a default shape per chapter.
+- Dependency lines can be square, straight or curved, show their direction along the line, and can be colored per chapter or quest.
+- Editor: mark several quests (Shift+click, drag a box, Ctrl+A), then move, copy, paste or delete them together.
+- Chapters can have a background texture and pictures on the graph.
+- The HUD tracker can be dragged to another spot.
+- The editor shows quest ids; items in tasks and rewards are clickable everywhere.
+- Every text of the interface can be translated, and quest text can use lang keys as `{my.pack.key}`.
+- The recipe view opened from the book shows only the recipe card with a Barely Enough Items version that supports it.
+- The FTB Quests importer reads repeats, dependency rules, visibility, shapes, reward tables, and fluid and energy tasks.
+
 ## 2026.12.2
 
 - Fixed: off-chapter dependency lines are no longer drawn to empty grid positions ([#17](https://github.com/ItMeCasey/BarelyQuesting/issues/17)). Added optional theme `grid` color and `grid_cells` spacing.

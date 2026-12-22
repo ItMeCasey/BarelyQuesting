@@ -41,7 +41,7 @@ public final class QuestScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        return ui.mouseClicked((int) x, (int) y, button) || super.mouseClicked(x, y, button);
+        return ui.mouseClicked((int) x, (int) y, button, hasShiftDown() ? 1 : 0) || super.mouseClicked(x, y, button);
     }
 
     @Override

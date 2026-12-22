@@ -7,6 +7,7 @@ import com.itmecasey.barelyquesting.core.Json;
 import com.itmecasey.barelyquesting.core.model.Book;
 import com.itmecasey.barelyquesting.core.model.Chapter;
 import com.itmecasey.barelyquesting.core.model.Quest;
+import com.itmecasey.barelyquesting.core.model.RewardPool;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -19,8 +20,10 @@ import java.util.List;
  * <pre>
  * {"op":"putQuest","chapter":"c","quest":{...},"index":0}      add or replace a quest (moves it if it lives in another chapter)
  * {"op":"removeQuest","quest":"id"}                            remove a quest and every dependency on it
- * {"op":"putChapter","chapter":{id,title,icon,group},"index":0} add or update a chapter header
+ * {"op":"putChapter","chapter":{id,title,icon,group,background,lines,line_color,shape,images},"index":0} add or update a chapter header
  * {"op":"removeChapter","chapter":"id"}                        remove a chapter with its quests
+ * {"op":"putPool","pool":{id,title,entries},"index":0}         add or replace a reward pool
+ * {"op":"removePool","pool":"id"}
  * {"op":"moveChapter","chapter":"id","index":2}
  * {"op":"setBook","title":"...","creative_edits":true,"editors":["name"]}
  * {"op":"batch","ops":[...]}
@@ -86,6 +89,23 @@ public final class EditOps {
         return o;
     }
 
+    public static JsonObject putPool(RewardPool pool, Integer index) {
+        JsonObject o = new JsonObject();
+        o.addProperty("op", "putPool");
+        o.add("pool", pool.toJson());
+        if (index != null) {
+            o.addProperty("index", index);
+        }
+        return o;
+    }
+
+    public static JsonObject removePool(String pool) {
+        JsonObject o = new JsonObject();
+        o.addProperty("op", "removePool");
+        o.addProperty("pool", pool);
+        return o;
+    }
+
     public static JsonObject moveChapter(String chapter, int index) {
         JsonObject o = new JsonObject();
         o.addProperty("op", "moveChapter");
@@ -116,6 +136,10 @@ public final class EditOps {
                 return removeChapter(book, Json.str(op, "chapter", ""));
             case "moveChapter":
                 return moveChapter(book, op);
+            case "putPool":
+                return putPool(book, op);
+            case "removePool":
+                return removePool(book, Json.str(op, "pool", ""));
             case "setBook":
                 return setBook(book, op);
             case "batch":
@@ -216,6 +240,12 @@ public final class EditOps {
         c.title = parsed.title;
         c.icon = parsed.icon;
         c.group = parsed.group;
+        c.background = parsed.background;
+        c.lines = parsed.lines;
+        c.lineColor = parsed.lineColor;
+        c.shape = parsed.shape;
+        c.images.clear();
+        c.images.addAll(parsed.images);
         return Result.ok(inverse);
     }
 
@@ -251,6 +281,33 @@ public final class EditOps {
         int idx = Math.max(0, Math.min(Json.integer(op, "index", old), book.chapters.size()));
         book.chapters.add(idx, c);
         return Result.ok(moveChapter(c.id, old));
+    }
+
+    private static Result putPool(Book book, JsonObject op) {
+        JsonObject po = Json.obj(op, "pool");
+        if (po == null || Json.str(po, "id", "").isEmpty()) {
+            return Result.fail("no_id");
+        }
+        RewardPool pool = RewardPool.fromJson(po);
+        RewardPool old = book.pool(pool.id);
+        if (old != null) {
+            int at = book.pools.indexOf(old);
+            book.pools.set(at, pool);
+            return Result.ok(putPool(old, null));
+        }
+        int at = Math.max(0, Math.min(Json.integer(op, "index", book.pools.size()), book.pools.size()));
+        book.pools.add(at, pool);
+        return Result.ok(removePool(pool.id));
+    }
+
+    private static Result removePool(Book book, String id) {
+        RewardPool old = book.pool(id);
+        if (old == null) {
+            return Result.fail("no_pool");
+        }
+        int at = book.pools.indexOf(old);
+        book.pools.remove(old);
+        return Result.ok(putPool(old, at));
     }
 
     private static Result setBook(Book book, JsonObject op) {

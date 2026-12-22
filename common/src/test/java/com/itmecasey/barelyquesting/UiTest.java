@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.itmecasey.barelyquesting.core.Json;
+import com.itmecasey.barelyquesting.core.edit.EditOps;
+import com.itmecasey.barelyquesting.core.model.Chapter;
 import com.itmecasey.barelyquesting.core.model.ItemSpec;
+import com.itmecasey.barelyquesting.core.model.Picture;
 import com.itmecasey.barelyquesting.core.config.Settings;
 import com.itmecasey.barelyquesting.core.net.QuestServer;
 import com.itmecasey.barelyquesting.core.progress.PlayerView;
@@ -18,7 +21,9 @@ import com.itmecasey.barelyquesting.theme.ThemeManager;
 import com.itmecasey.barelyquesting.ui.BookUi;
 import com.itmecasey.barelyquesting.ui.ClientEnv;
 import com.itmecasey.barelyquesting.ui.ClientState;
+import com.itmecasey.barelyquesting.ui.Hud;
 import com.itmecasey.barelyquesting.ui.Keys;
+import com.itmecasey.barelyquesting.ui.NodeShape;
 import com.itmecasey.barelyquesting.ui.RichText;
 import com.itmecasey.barelyquesting.ui.TextEditor;
 import java.nio.file.Path;
@@ -138,7 +143,7 @@ class UiTest {
 
     @Test
     void listViewSelectAndPlayQuest() {
-        click("List");
+        click("glyph:list");
         assertTrue(g.has("Gather Wood"));
         assertTrue(g.has("Available"));
         click("Gather Wood");
@@ -183,20 +188,119 @@ class UiTest {
         assertTrue(server.engine().isComplete(server.engine().teams().teamOf(alice.id).id, "check"));
     }
 
+    /** Sends the edit an operator would and waits for the server's echo. */
+    private void addPicture(double x, double y) {
+        Chapter c = st.book.chapter("exploring").headerCopy();
+        c.background = "pack:textures/gui/sky.png";
+        Picture p = new Picture("pack:textures/gui/map.png");
+        p.x = x;
+        p.y = y;
+        c.images.add(p);
+        st.edit(EditOps.putChapter(c, null));
+    }
+
+    @Test
+    void chapterPicturesDrawMoveAndUndo() {
+        ui.chapterId = "exploring";
+        frame();
+        int plain = g.sprites;
+        addPicture(0, 3);
+        frame();
+        assertEquals(plain + 2, g.sprites, "the background and the picture");
+        click("glyph:edit");
+        RecordingGfx.Sprite s = g.sprite("pack:textures/gui/map.png");
+        int x = s.x() + 3;
+        int y = s.y() + 3;
+        assertTrue(ui.mouseClicked(x, y, 0));
+        ui.mouseDragged(x + s.w() / 4, y, 0);
+        ui.mouseReleased(x + s.w() / 4, y, 0);
+        Picture moved = st.book.chapter("exploring").images.get(0);
+        assertEquals(1.0, moved.x, 0.001, "a quarter of four cells to the right");
+        assertEquals(3.0, moved.y, 0.001);
+        assertEquals("pack:textures/gui/sky.png", st.book.chapter("exploring").background);
+        assertFalse(st.book.chapter("exploring").quests.isEmpty(), "the quests stay");
+        click("glyph:undo");
+        assertEquals(0.0, st.book.chapter("exploring").images.get(0).x, 0.001);
+        // right click opens the picture's own dialog
+        frame();
+        s = g.sprite("pack:textures/gui/map.png");
+        ui.mouseClicked(s.x() + 3, s.y() + 3, 1);
+        frame();
+        assertTrue(g.has("Edit image"));
+        click("Delete image");
+        assertTrue(st.book.chapter("exploring").images.isEmpty());
+    }
+
+    @Test
+    void badTexturePathsAreNotDrawn() {
+        assertTrue(Picture.validTexture("a_b:textures/x-1/y.png"));
+        assertFalse(Picture.validTexture("A:x.png"));
+        assertFalse(Picture.validTexture("x.png"));
+        assertFalse(Picture.validTexture("a:b.jpg"));
+        assertFalse(Picture.validTexture(""));
+    }
+
+    @Test
+    void trackerMovesAndIsRemembered() {
+        ui.select("wood");
+        st.pinned.clear();
+        st.togglePin("wood");
+        g.reset();
+        Hud.render(g);
+        RecordingGfx.Text before = g.find("Gather Wood");
+        assertNotNull(before);
+        assertFalse(g.items.isEmpty(), "icons in the tracker");
+        click("glyph:hud");
+        assertTrue(g.has("Done"));
+        assertFalse(g.has("glyph:palette"), "the book is out of the way");
+        assertTrue(ui.mouseClicked(before.x, before.y, 0));
+        ui.mouseDragged(before.x + 5000, before.y + 5000, 0);
+        ui.mouseReleased(before.x + 5000, before.y + 5000, 0);
+        click("Done");
+        assertTrue(g.has("glyph:palette"));
+        assertEquals("100.0,100.0", Settings.str("hud_position"));
+        g.reset();
+        Hud.render(g);
+        RecordingGfx.Text after = g.find("Gather Wood");
+        assertTrue(after.x > before.x + 200 && after.y > before.y + 100 && after.y < 240, "in the far corner, on the screen");
+        st.loadSettings();
+        assertEquals(100.0, st.hudX);
+    }
+
+    @Test
+    void questIdShowsForEditorsAndCopies() {
+        ui.select("wood");
+        frame();
+        assertNull(g.texts.stream().filter(t -> t.s.equals("wood")).findFirst().orElse(null), "players do not see ids");
+        click("glyph:edit");
+        RecordingGfx.Text id = g.texts.stream().filter(t -> t.s.equals("wood")).findFirst().orElseThrow();
+        assertTrue(ui.mouseClicked(id.x + 2, id.y + 2, 0));
+        assertEquals("wood", g.clipboard);
+    }
+
+    @Test
+    void itemNameOpensRecipes() {
+        ui.select("wood");
+        frame();
+        click("Obtain");
+        assertEquals(1, shown.size());
+        assertTrue(shown.get(0).startsWith("recipes:"));
+    }
+
     @Test
     void editorAddsEditsAndUndoes() {
-        click("Edit");
+        click("glyph:edit");
         assertTrue(ui.editing);
         int before = st.book.allQuests().size();
-        click("+ Quest");
+        click("glyph:plus");
         assertEquals(before + 1, st.book.allQuests().size(), "server echoed the new quest back");
         assertFalse(ui.selected.isEmpty() && false);
         frame();
         assertTrue(st.canUndo());
-        click("Undo");
+        click("glyph:undo");
         assertEquals(before, st.book.allQuests().size());
         assertTrue(st.canRedo());
-        click("Redo");
+        click("glyph:redo");
         assertEquals(before + 1, st.book.allQuests().size());
         // saved to the config files
         assertTrue(Json.parseObject(read("config/chapters/getting_started.json")).getAsJsonArray("quests").size() == 6);
@@ -215,7 +319,7 @@ class UiTest {
 
     @Test
     void editingFieldsSendsOps() {
-        click("Edit");
+        click("glyph:edit");
         ui.chapterId = "getting_started";
         ui.select("wood");
         frame();
@@ -240,17 +344,17 @@ class UiTest {
         server.onJoin(alice);
         assertFalse(st.canEdit);
         frame();
-        assertFalse(g.has("Edit"));
+        assertFalse(g.has("glyph:edit"));
     }
 
     @Test
     void modalsOpenAndClose() {
-        click("Team");
+        click("glyph:team");
         assertTrue(ui.hasModal());
         assertTrue(g.has("Create team"));
         assertTrue(ui.keyPressed(g, Keys.ESCAPE, 0));
         assertFalse(ui.hasModal());
-        click("Themes");
+        click("glyph:palette");
         assertTrue(g.has("Default"));
         ui.keyPressed(g, Keys.ESCAPE, 0);
         assertFalse(ui.hasModal());
@@ -258,14 +362,14 @@ class UiTest {
 
     @Test
     void theCloseButtonClosesEveryDialog() {
-        click("Team");
+        click("glyph:team");
         assertTrue(ui.hasModal());
-        clickExact("x");
+        clickExact("glyph:cross");
         assertFalse(ui.hasModal(), "the x closes the Team dialog");
-        click("Themes");
+        click("glyph:palette");
         assertTrue(ui.hasModal());
         click("Default");
-        clickExact("x");
+        clickExact("glyph:cross");
         assertFalse(ui.hasModal(), "the x closes the Themes dialog");
     }
 
@@ -284,16 +388,16 @@ class UiTest {
 
     @Test
     void dialogTextStaysInsideTheBox() {
-        for (String button : new String[] {"Themes", "Team"}) {
+        for (String button : new String[] {"glyph:palette", "glyph:team"}) {
             click(button);
-            int boxW = button.equals("Themes") ? 250 : 270;
+            int boxW = button.equals("glyph:palette") ? 250 : 270;
             int left = (g.w - boxW) / 2;
             int right = left + boxW;
             for (RecordingGfx.Text t : g.texts) {
                 if (t.y < BookUi.HEADER + 10) {
                     continue;
                 }
-                if (t.x >= left && t.x < right) {
+                if (t.x >= left && t.x < right && !t.s.startsWith("glyph:")) {
                     assertTrue(t.x + t.s.length() * 6 <= right, button + " text runs past the box: " + t.s);
                 }
             }
@@ -309,13 +413,13 @@ class UiTest {
         server.onJoin(alice);
         assertFalse(st.canEdit);
         frame();
-        assertFalse(g.has("Edit"));
+        assertFalse(g.has("glyph:edit"));
         assertFalse(server.canEdit(alice));
     }
 
     @Test
     void teamCreatedFromUi() {
-        click("Team");
+        click("glyph:team");
         click("Create team");
         for (char c : "Crew".toCharArray()) {
             ui.charTyped(c);
@@ -396,5 +500,89 @@ class UiTest {
         assertTrue(g.has("Gather Wood"));
         assertTrue(g.has("Quest complete"));
         assertNull(null);
+    }
+
+    @Test
+    void rewardPoolMadeInTheEditorAndChosenFrom() {
+        click("glyph:edit");
+        click("glyph:dist_random");
+        click("New pool");
+        for (char c : "Treats".toCharArray()) {
+            ui.charTyped(c);
+        }
+        ui.keyPressed(g, Keys.ENTER, 0);
+        assertEquals("Treats", st.book.pool("treats").title);
+        click("Add other");
+        click("Xp");
+        assertTrue(ui.hasModal(), "back in the pool after the pick");
+        assertEquals("xp", server.engine().book().pool("treats").entries.get(0).type);
+        assertTrue(g.has("100%"));
+        ui.keyPressed(g, Keys.ESCAPE, 0);
+        frame();
+        ui.keyPressed(g, Keys.ESCAPE, 0);
+        frame();
+        assertFalse(ui.hasModal());
+        com.itmecasey.barelyquesting.core.model.Quest q = st.book.quest("check").copy();
+        q.rewards.clear();
+        q.rewards.add(com.itmecasey.barelyquesting.core.model.Def.of("r0", "choice").with("pool", "treats"));
+        st.edit(com.itmecasey.barelyquesting.core.edit.EditOps.putQuest(st.book.chapterOf("check").id, q, null));
+        click("glyph:edit");
+        server.engine().forceComplete(server.engine().teams().teamOf(alice.id).id, "check");
+        server.flush();
+        ui.select("check");
+        clickExact("Choose");
+        assertTrue(ui.hasModal());
+        frame();
+        assertTrue(ui.press("10 XP points"));
+        assertFalse(ui.hasModal());
+        server.flush();
+        assertTrue(st.isClaimed(st.book.quest("check"), st.book.quest("check").rewards.get(0)));
+    }
+
+    @Test
+    void markedQuestsMoveCopyPasteAndDeleteTogether() {
+        click("glyph:edit");
+        com.itmecasey.barelyquesting.core.model.Chapter c = ui.chapter();
+        int before = c.quests.size();
+        assertTrue(ui.keyPressed(g, Keys.A, Keys.MOD_CTRL));
+        assertEquals(before, ui.marked.size());
+        ui.keyPressed(g, Keys.C, Keys.MOD_CTRL);
+        ui.keyPressed(g, Keys.V, Keys.MOD_CTRL);
+        assertEquals(before * 2, c.quests.size());
+        assertEquals(before, ui.marked.size(), "the pasted ones are marked");
+        java.util.Set<String> pasted = new java.util.HashSet<>(ui.marked);
+        java.util.Set<String> spots = new java.util.HashSet<>();
+        for (com.itmecasey.barelyquesting.core.model.Quest q : c.quests) {
+            assertTrue(spots.add(q.x + "," + q.y), "nothing lands on another quest");
+            if (pasted.contains(q.id)) {
+                assertTrue(pasted.containsAll(q.dependencies), "copied links stay inside the copy");
+            }
+        }
+        assertTrue(c.quests.stream().anyMatch(q -> pasted.contains(q.id) && !q.dependencies.isEmpty()));
+        ui.keyPressed(g, Keys.DELETE, 0);
+        click("Yes");
+        assertEquals(before, c.quests.size());
+        click("glyph:undo");
+        assertEquals(before * 2, c.quests.size(), "one undo brings all back");
+        click("glyph:undo");
+        assertEquals(before, c.quests.size(), "one undo removes the paste");
+        g.clipboard = "just text";
+        ui.keyPressed(g, Keys.V, Keys.MOD_CTRL);
+        assertEquals(before, c.quests.size());
+    }
+
+    @Test
+    void everyShapeHasAnInsideAndSurvivesASave() {
+        for (String shape : NodeShape.ALL) {
+            g.reset();
+            NodeShape.draw(g, shape, 0, 0, 26, -1, -1);
+            assertTrue(g.fills >= 26 - 6, shape);
+            assertTrue(NodeShape.inside(shape, 0.5, 0.5));
+        }
+        com.itmecasey.barelyquesting.core.model.Quest q = new com.itmecasey.barelyquesting.core.model.Quest("a");
+        q.shape = "crest";
+        q.size = 1.75;
+        assertEquals(1.75, q.copy().size);
+        assertEquals("crest", q.copy().shape);
     }
 }

@@ -56,6 +56,7 @@ public final class Tour {
                 Thread.sleep(500);
             }
             Thread.sleep(5000);
+            onClient(() -> mc.getWindow().setWindowed(1920, 1080));
             log("creating a fresh flat world");
             onClient(() -> {
                 LevelSettings settings = new LevelSettings("bq_tour", GameType.CREATIVE,
@@ -207,6 +208,100 @@ public final class Tour {
         Thread.sleep(700);
         shot("graph_selected");
 
+        // the three line styles, on a chapter with quests in every direction
+        onClient(() -> {
+            var c = new com.itmecasey.barelyquesting.core.model.Chapter("lines");
+            c.title = "Lines";
+            st.edit(com.itmecasey.barelyquesting.core.edit.EditOps.putChapter(c, null));
+            int[][] at = {{0, 0}, {3, -2}, {3, 0}, {3, 2}, {6, -1}, {6, 2}, {0, 3}, {-3, 2}, {-2, -2}};
+            int[] from = {-1, 0, 0, 0, 1, 2, 0, 0, 0};
+            for (int i = 0; i < at.length; i++) {
+                var q = new com.itmecasey.barelyquesting.core.model.Quest("line" + i);
+                q.title = "Quest " + i;
+                q.x = at[i][0];
+                q.y = at[i][1];
+                q.tasks.add(com.itmecasey.barelyquesting.core.model.Def.of("t0", "checkmark"));
+                if (from[i] >= 0) {
+                    q.dependencies.add("line" + from[i]);
+                }
+                st.edit(com.itmecasey.barelyquesting.core.edit.EditOps.putQuest("lines", q, null));
+            }
+        });
+        Thread.sleep(500);
+        for (String style : com.itmecasey.barelyquesting.ui.LinePath.STYLES) {
+            onClient(() -> {
+                var c = st.book.chapter("lines").headerCopy();
+                c.lines = style;
+                st.edit(com.itmecasey.barelyquesting.core.edit.EditOps.putChapter(c, null));
+                ui().openOn("line0");
+            });
+            Thread.sleep(700);
+            shot("lines_" + style);
+        }
+        onClient(() -> {
+            var c = st.book.chapter("lines").headerCopy();
+            c.lines = "curved";
+            c.lineColor = "#4AA3DF";
+            st.edit(com.itmecasey.barelyquesting.core.edit.EditOps.putChapter(c, null));
+            String[] own = {"#E05252", "#F2C53D", "#6FC34F", "#A05AE0"};
+            for (int i = 0; i < own.length; i++) {
+                var q = st.book.quest("line" + (i + 1)).copy();
+                q.lineColor = own[i];
+                st.edit(com.itmecasey.barelyquesting.core.edit.EditOps.putQuest("lines", q, null));
+            }
+            st.check(st.book.quest("line0"), st.book.quest("line0").tasks.get(0));
+        });
+        Thread.sleep(900);
+        shot("lines_colors");
+        press("Edit");
+        onClient(() -> ui().open(new com.itmecasey.barelyquesting.ui.Modals.ChapterEdit("lines")));
+        Thread.sleep(500);
+        shot("lines_edit_chapter");
+        onClient(() -> {
+            ui().closeModal();
+            ui().editing = false;
+        });
+        onClient(() -> st.edit(com.itmecasey.barelyquesting.core.edit.EditOps.removeChapter("lines")));
+        if (System.getenv("BARELYQUESTING_LINES_ONLY") != null) return;
+
+        TourNew.run(st);
+        if (System.getenv("BARELYQUESTING_NEW_ONLY") != null) return;
+
+        // pictures on a chapter, its background, the quest id in the editor and the tracker being placed
+        onClient(() -> {
+            var c = st.book.chapter("exploring").headerCopy();
+            c.background = "minecraft:textures/block/deepslate_tiles.png";
+            for (double[] at : new double[][] {{-1, 1.5}, {5.5, 2}}) {
+                var pic = new com.itmecasey.barelyquesting.core.model.Picture(at[0] < 0 ? "minecraft:textures/block/amethyst_block.png" : "minecraft:textures/painting/kebab.png");
+                pic.x = at[0];
+                pic.y = at[1];
+                pic.w = 2;
+                pic.h = 2;
+                c.images.add(pic);
+            }
+            st.edit(com.itmecasey.barelyquesting.core.edit.EditOps.putChapter(c, null));
+            st.togglePin("wood");
+            ui().select("village");
+        });
+        Thread.sleep(900);
+        shot("chapter_pictures");
+        press("Edit");
+        shot("chapter_pictures_edit");
+        press("Edit");
+        onClient(() -> {
+            st.hudX = 100;
+            st.hudY = 100;
+        });
+        press("Place HUD");
+        shot("tracker_place");
+        press("Done");
+        onClient(() -> {
+            st.hudX = 0;
+            st.hudY = 0;
+            st.togglePin("wood");
+            ui().select("bench");
+        });
+
         press("List");
         shot("list");
 
@@ -227,7 +322,7 @@ public final class Tour {
         onClient(() -> ui().select("wood"));
         Thread.sleep(700);
         shot("edit_quest");
-        press("+ Quest");
+        press("Add quest");
         Thread.sleep(900);
         shot("edit_added");
         press("Undo");

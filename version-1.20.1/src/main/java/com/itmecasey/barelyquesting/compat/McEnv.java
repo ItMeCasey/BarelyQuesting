@@ -62,6 +62,8 @@ public final class McEnv implements ClientEnv {
         switch (kind) {
             case "entity":
                 return Mc.entityIds();
+            case "fluid":
+                return net.minecraft.core.registries.BuiltInRegistries.FLUID.keySet().stream().map(Object::toString).sorted().toList();
             case "biome":
                 return Mc.keys(access, Registries.BIOME);
             case "structure": {
@@ -137,7 +139,18 @@ public final class McEnv implements ClientEnv {
     }
 
     @Override
+    public boolean advancedTooltips() {
+        return Minecraft.getInstance().options.advancedItemTooltips;
+    }
+
+    @Override
     public String playerName() {
         return Minecraft.getInstance().getUser().getName();
+    }
+
+    @Override
+    public String translate(String key) {
+        net.minecraft.locale.Language language = net.minecraft.locale.Language.getInstance();
+        return language.has(key) ? language.getOrDefault(key) : null;
     }
 }

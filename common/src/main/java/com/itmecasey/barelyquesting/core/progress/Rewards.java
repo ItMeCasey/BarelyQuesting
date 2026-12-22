@@ -72,7 +72,33 @@ public final class Rewards {
         builtins();
     }
 
+    /** The player picks one entry of a reward pool. */
+    public static final String CHOICE = "choice";
+    /** Entries of a reward pool drawn by weight. */
+    public static final String RANDOM = "random";
+
+    /** Whether the reward draws from a pool; the engine gives those, since they need the book. */
+    public static boolean pooled(Def reward) {
+        return reward.type.equals(CHOICE) || reward.type.equals(RANDOM);
+    }
+
+    private static RewardType pooledType(String id) {
+        return new RewardType() {
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public void give(Def r, PlayerView p) {
+                // The engine hands out the pool's entry instead.
+            }
+        };
+    }
+
     private static void builtins() {
+        register(pooledType(CHOICE));
+        register(pooledType(RANDOM));
         register(new RewardType() {
             @Override
             public String id() {
@@ -162,7 +188,7 @@ public final class Rewards {
 
             @Override
             public boolean locked(Def l, QuestEngine e, String teamId, String questId) {
-                return !e.isComplete(teamId, l.str("quest", ""));
+                return !e.everComplete(teamId, l.str("quest", ""));
             }
 
             @Override

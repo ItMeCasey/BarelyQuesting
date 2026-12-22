@@ -182,7 +182,7 @@ final class Tour2 {
                 Tour.press("Edit");
             }
             int n = st.book.allQuests().size();
-            Tour.press("+ Quest");
+            Tour.press("Add quest");
             waitFor("quest added", () -> st.book.allQuests().size() == n + 1);
             Tour.press("Undo");
             waitFor("undo", () -> st.book.allQuests().size() == n);
@@ -332,7 +332,7 @@ final class Tour2 {
                 waitFor(dialog + " dialog", () -> screen().ui().hasModal());
                 Thread.sleep(300);
                 Tour.shot("dialog_" + dialog.toLowerCase());
-                Tour.press("x");
+                Tour.press("Close window");
                 Thread.sleep(200);
                 if (screen().ui().hasModal()) throw new IllegalStateException("the x did not close " + dialog);
             }

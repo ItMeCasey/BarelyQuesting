@@ -49,6 +49,7 @@ public final class QuestStore {
         if (Files.exists(header)) {
             JsonObject o = Json.parseObject(Files.readString(header, StandardCharsets.UTF_8));
             book.title = Json.str(o, "title", book.title);
+            book.readPools(o);
             for (JsonElement e : Json.arr(o, "chapters")) {
                 order.add(e.getAsString());
             }

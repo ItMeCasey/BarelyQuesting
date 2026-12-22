@@ -14,6 +14,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 public final class ClientHooks {
     /** Holds the key category so the client-only class loads only when the key is made, never on a server. */
     private static final class Holder {
+        // core-bypass: BarelyCoreClient.keyMapping takes a ready KeyMapping, and its category type is different in every version
         static final KeyMapping OPEN = new KeyMapping("key.barelyquesting.open", InputConstants.Type.KEYSYM, InputConstants.KEY_J, "key.category.barelyquesting.keys");
     }
 
@@ -30,6 +31,7 @@ public final class ClientHooks {
     /** Installs the environment and loads the player's settings. Called once on the client. */
     public static void init() {
         ClientEnv.Holder.set(new McEnv());
+        com.itmecasey.barelyquesting.theme.Theme.coreColors = GfxImpl::coreColor;
         ClientState.get().loadSettings();
         com.itmecasey.barelyquesting.core.config.Settings.onLoaded(() -> ClientState.get().loadSettings());
         DevHooks.clientInit();
@@ -44,14 +46,16 @@ public final class ClientHooks {
         ClientState.get().loadSettings();
     }
 
+    /** The key was pressed with no screen open. */
+    static void openPressed() {
+        if (Minecraft.getInstance().player != null && McGui.screen() == null) {
+            openBook(null);
+        }
+    }
+
     public static void clientTick() {
         Minecraft mc = Minecraft.getInstance();
         ItemQuestKey.tick();
-        while (Holder.OPEN.consumeClick()) {
-            if (mc.player != null && McGui.screen() == null) {
-                openBook(null);
-            }
-        }
         String pending = ClientState.get().pendingOpen;
         if (pending != null) {
             ClientState.get().pendingOpen = null;

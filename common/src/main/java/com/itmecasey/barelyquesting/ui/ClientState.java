@@ -73,6 +73,9 @@ public final class ClientState {
     public String view = "graph";
     public String lastChapter = "";
     public boolean fullscreen;
+    /** Tracker position in percent of the free screen space (0 left or top, 100 right or bottom). */
+    public double hudX;
+    public double hudY;
     public String trackedChapter = "";
     public boolean hud = true;
     public final Set<String> pinned = new LinkedHashSet<>();
@@ -145,6 +148,11 @@ public final class ClientState {
         return canEdit || engine.isVisible(teamId, q);
     }
 
+    /** Whether the quest keeps its description, tasks and rewards back from this player for now. */
+    public boolean detailsHidden(Quest q) {
+        return q.hideDetails && !canEdit && status(q) == QuestEngine.Status.LOCKED;
+    }
+
     public boolean canUndo() {
         return !undo.isEmpty();
     }
@@ -185,7 +193,7 @@ public final class ClientState {
                     team = Json.parseObject(in.str());
                     break;
                 case Msg.S_TOAST:
-                    toasts.addLast(new Toast(in.str(), in.str(), ClientEnv.Holder.get().millis()));
+                    toasts.addLast(new Toast(in.str(), Tr.server(in.str()), ClientEnv.Holder.get().millis()));
                     while (toasts.size() > 4) {
                         toasts.removeFirst();
                     }
@@ -202,6 +210,7 @@ public final class ClientState {
                     if (messageIsError && note.startsWith("Edit failed") || note.startsWith("You may not edit")) {
                         pendingOwn.pollFirst();
                     }
+                    note = Tr.server(note);
                     break;
                 }
                 default:
@@ -272,6 +281,12 @@ public final class ClientState {
         playSound("claim");
     }
 
+    /** Takes one entry of a choice reward's pool. */
+    public void choose(Quest q, Def reward, Def entry) {
+        send(new Wire.Out(Msg.C_CHOOSE).str(q.id).str(reward.id).str(entry.id).done());
+        playSound("claim");
+    }
+
     public void claimAll() {
         send(new Wire.Out(Msg.C_CLAIM_ALL).done());
         playSound("claim");
@@ -328,6 +343,9 @@ public final class ClientState {
         fullscreen = Settings.bool("fullscreen");
         trackedChapter = Settings.str("tracked_chapter");
         hud = Settings.bool("hud_tracker");
+        double[] at = Hud.parsePosition(Settings.str("hud_position"));
+        hudX = at[0];
+        hudY = at[1];
         String theme = Settings.str("theme");
         if (!theme.isEmpty()) {
             ThemeManager.select(theme);
@@ -344,6 +362,7 @@ public final class ClientState {
         changes.put("fullscreen", fullscreen);
         changes.put("tracked_chapter", trackedChapter);
         changes.put("hud_tracker", hud);
+        changes.put("hud_position", Hud.formatPosition(hudX, hudY));
         changes.put("theme", ThemeManager.selectedId());
         changes.put("pinned_quests", new ArrayList<>(pinned));
         Settings.set(changes);

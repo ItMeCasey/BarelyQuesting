@@ -68,6 +68,9 @@ public final class Ui {
         zones.clear();
     }
 
+    /** Shift was held at the last click. */
+    public boolean shift;
+
     public boolean hover(int x, int y, int w, int h) {
         if (mx < x || my < y || mx >= x + w || my >= y + h) {
             return false;
@@ -223,6 +226,32 @@ public final class Ui {
             g.sound(th.sound("click"), 1.0f);
             action.run();
         }, null);
+    }
+
+    /** A button with one of Barely Core's glyphs; its name is the hover text. {@code on} lights it like a toggle. */
+    public void glyph(String name, String glyph, int x, int y, int w, int h, boolean enabled, boolean on, Runnable action) {
+        boolean inside = hover(x, y, w, h);
+        th.draw(g, !enabled ? "button_off" : on ? "tab_selected" : inside ? "button_hover" : "button", x, y, w, h);
+        g.glyph(glyph, x, y, w, h, th.color(!enabled ? "text_muted" : on ? "accent" : "text"));
+        if (inside) {
+            g.tooltip(java.util.List.of(name), mx, my);
+        }
+        if (enabled) {
+            labels.put(name, new int[] {x, y, w, h});
+            zone(x, y, w, h, b -> {
+                g.sound(th.sound("click"), 1.0f);
+                action.run();
+            }, null);
+        }
+    }
+
+    public void glyph(String name, String glyph, int x, int y, int w, int h, Runnable action) {
+        glyph(name, glyph, x, y, w, h, true, false, action);
+    }
+
+    /** Lets {@link #press} find a zone that shows no name of its own. */
+    public void name(String label, int x, int y, int w, int h) {
+        labels.put(label, new int[] {x, y, w, h});
     }
 
     /** Clicks the centre of a button or toggle of the last frame by its label (tests and the dev tour use this). */

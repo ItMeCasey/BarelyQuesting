@@ -307,6 +307,12 @@ public final class QuestServer implements QuestEngine.Listener {
                     }
                     break;
                 }
+                case Msg.C_CHOOSE: {
+                    if (engine.claim(sender, in.str(), in.str(), in.str()) == 0) {
+                        result(sender, "error", "Nothing to claim");
+                    }
+                    break;
+                }
                 case Msg.C_CLAIM_ALL: {
                     int n = engine.claimAll(sender);
                     if (n == 0) {

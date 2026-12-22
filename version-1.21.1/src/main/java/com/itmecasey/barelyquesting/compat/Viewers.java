@@ -50,13 +50,22 @@ public final class Viewers {
         return ViewerDispatch.first(() -> bei(stack, uses), () -> emi(stack, uses), () -> rei(stack, uses), () -> jei(stack, uses));
     }
 
+    /** BEI's call for only the recipe card; an older BEI has just the one that shows its item list as well. */
+    private static Method beiOpen(Class<?> popup) throws NoSuchMethodException {
+        try {
+            return popup.getMethod("openAlone", net.minecraft.world.item.Item.class, boolean.class);
+        } catch (NoSuchMethodException older) {
+            return popup.getMethod("open", net.minecraft.world.item.Item.class, boolean.class);
+        }
+    }
+
     private static boolean bei(ItemStack stack, boolean uses) throws ReflectiveOperationException {
         if (!has("com.itmecasey.bei.client.RecipePopup")) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
         // Resolve the optional API before switching screens; restore the quest screen if the call fails.
         Class<?> popup = Class.forName("com.itmecasey.bei.client.RecipePopup");
-        Method open = popup.getMethod("open", net.minecraft.world.item.Item.class, boolean.class);
+        Method open = beiOpen(popup);
         Method close = popup.getMethod("close");
         Method isOpen = popup.getMethod("isOpen");
         var previous = McGui.screen();

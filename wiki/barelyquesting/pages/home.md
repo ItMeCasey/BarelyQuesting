@@ -6,7 +6,7 @@ infobox:
   Loaders: NeoForge, Forge
   Minecraft: 1.20.1, 1.21.1, 26.1.2, 26.2, 26.3
   Side: Both (install on the server and every client)
-  Required mods: None
+  Required mods: Barely Core
   Optional: ModJS, KubeJS, JEI, REI, EMI, BEI
   License: MIT
 ---
@@ -21,4 +21,4 @@ Barely Questing is a quest book for your world or modpack. Quests sit in chapter
 - [[scripting]] for ModJS and KubeJS.
 
 > [!NOTE]
-> The mod adds no blocks and no machines. It is a screen, a set of files and a server-side rule engine.
+> The mod is a screen, a set of files and a server-side rule engine, plus one block: the Delivery Box, see [[quests]].

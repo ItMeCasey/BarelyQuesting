@@ -6,6 +6,7 @@ import com.itmecasey.barelyquesting.core.Json;
 import com.itmecasey.barelyquesting.core.edit.EditOps;
 import com.itmecasey.barelyquesting.core.model.Chapter;
 import com.itmecasey.barelyquesting.core.model.ItemSpec;
+import com.itmecasey.barelyquesting.core.model.Picture;
 import com.itmecasey.barelyquesting.theme.Theme;
 import com.itmecasey.barelyquesting.theme.ThemeManager;
 
@@ -27,11 +28,24 @@ public final class Modals {
         final String title;
         final int w;
         final int h;
+        /** The dialog this one goes back to when it closes. */
+        Modal parent;
+        /** Stays open behind the pickers it opens. */
+        boolean stays;
 
         Modal(String title, int w, int h) {
             this.title = title;
             this.w = w;
             this.h = h;
+        }
+
+        /** The wanted size, for a dialog that fits what it holds. */
+        int width(BookUi b, Gfx g) {
+            return w;
+        }
+
+        int height(BookUi b, Gfx g) {
+            return h;
         }
 
         abstract void content(BookUi b, Ui ui, int x, int y, int w, int h);
@@ -47,8 +61,8 @@ public final class Modals {
         void render(BookUi b, Ui ui) {
             Gfx g = ui.g;
             Theme th = ui.th;
-            int mw = Math.min(w, g.width() - 12);
-            int mh = Math.min(h, g.height() - 12);
+            int mw = Math.min(width(b, g), g.width() - 12);
+            int mh = Math.min(height(b, g), g.height() - 12);
             int x = (g.width() - mw) / 2;
             int y = (g.height() - mh) / 2;
             // swallow clicks outside the box so nothing underneath reacts
@@ -58,7 +72,7 @@ public final class Modals {
             g.fill(x + 6, y + 20, mw - 12, 1, th.color("panel_edge"));
             // The box-wide swallow zone goes first: zones registered later sit on top, so the x and the content stay clickable.
             ui.zone(x, y, mw, mh, bt -> { }, d -> { });
-            ui.button("x", x + mw - 18, y + 4, 14, 14, true, b::closeModal);
+            ui.glyph(Tr.t("Close window"), "cross", x + mw - 18, y + 4, 14, 14, b::closeModal);
             content(b, ui, x + 8, y + 26, mw - 16, mh - 32);
         }
     }
@@ -83,8 +97,8 @@ public final class Modals {
             ui.th.draw(ui.g, "slot", x, y, w, 16);
             editor.draw(ui.g, x, y, w, 16, ui.color("text"), ui.color("text_muted"), ui.now);
             ui.zone(x, y, w, 16, bt -> editor.click(ui.g, ui.mx - x, ui.my - y), null);
-            ui.button("OK", x, y + 24, w / 2 - 2, 16, true, () -> done(b));
-            ui.button("Cancel", x + w / 2 + 2, y + 24, w / 2 - 2, 16, true, b::closeModal);
+            ui.button(Tr.t("OK"), x, y + 24, w / 2 - 2, 16, true, () -> done(b));
+            ui.button(Tr.t("Cancel"), x + w / 2 + 2, y + 24, w / 2 - 2, 16, true, b::closeModal);
         }
 
         private void done(BookUi b) {
@@ -123,11 +137,11 @@ public final class Modals {
         @Override
         void content(BookUi b, Ui ui, int x, int y, int w, int h) {
             ui.g.text(ui.fit(text, w, 0), x, y + 2, ui.color("text"), 0);
-            ui.button("Yes", x, y + 24, w / 2 - 2, 16, true, () -> {
+            ui.button(Tr.t("Yes"), x, y + 24, w / 2 - 2, 16, true, () -> {
                 b.closeModal();
                 yes.run();
             });
-            ui.button("No", x + w / 2 + 2, y + 24, w / 2 - 2, 16, true, b::closeModal);
+            ui.button(Tr.t("No"), x + w / 2 + 2, y + 24, w / 2 - 2, 16, true, b::closeModal);
         }
     }
 
@@ -148,7 +162,7 @@ public final class Modals {
             this.label = label;
             this.allowCustom = allowCustom;
             this.choose = choose;
-            search.placeholder = "Search";
+            search.placeholder = Tr.t("Search");
             search.focus();
         }
 
@@ -185,7 +199,7 @@ public final class Modals {
                 }
                 String text = s.isEmpty() ? "(none)" : label.apply(s);
                 if (allowCustom && !s.isEmpty() && !options.contains(s)) {
-                    text = "Use \"" + s + "\"";
+                    text = Tr.t("Use \"%s\"", s);
                 }
                 g.text(ui.fit(text, w - 12, 0), x + 3, cy + 3, ui.color("text"), 0);
                 final String value = s;
@@ -237,11 +251,11 @@ public final class Modals {
         private String lastFilter = null;
 
         public ItemPick(ItemSpec current, boolean withCount, Consumer<ItemSpec> choose) {
-            super("Pick an item", 280, 250);
+            super(Tr.t("Pick an item"), 280, 250);
             this.current = current;
             this.withCount = withCount;
             this.choose = choose;
-            search.placeholder = "Search items";
+            search.placeholder = Tr.t("Search items");
             search.focus();
             count.numeric = true;
             count.maxLength = 5;
@@ -258,18 +272,18 @@ public final class Modals {
         void content(BookUi b, Ui ui, int x, int y, int w, int h) {
             Gfx g = ui.g;
             Theme th = ui.th;
-            ui.toggle("Item", x, y, 40, 14, !tagMode, () -> {
+            ui.toggle(Tr.t("Item"), x, y, 40, 14, !tagMode, () -> {
                 tagMode = false;
                 search.focus();
                 tag.blur();
             });
-            ui.toggle("Tag", x + 42, y, 40, 14, tagMode, () -> {
+            ui.toggle(Tr.t("Tag"), x + 42, y, 40, 14, tagMode, () -> {
                 tagMode = true;
                 tag.focus();
                 search.blur();
             });
             if (withCount) {
-                g.text("Count", x + w - 84, y + 3, th.color("text_muted"), 0);
+                g.text(Tr.t("Count"), x + w - 84, y + 3, th.color("text_muted"), 0);
                 th.draw(g, "slot", x + w - 44, y - 1, 44, 16);
                 count.draw(g, x + w - 44, y - 1, 44, 16, th.color("text"), th.color("text_muted"), ui.now);
                 ui.zone(x + w - 44, y - 1, 44, 16, bt -> {
@@ -291,7 +305,7 @@ public final class Modals {
                 ed.click(g, ui.mx - x, ui.my - sy);
             }, null);
             if (tagMode) {
-                ui.button("Use tag", x, sy + 38, w, 16, !tag.text().trim().isEmpty(), () -> {
+                ui.button(Tr.t("Use tag"), x, sy + 38, w, 16, !tag.text().trim().isEmpty(), () -> {
                     b.closeModal();
                     choose.accept(new ItemSpec(tag.text().trim().replace("#", ""), amount(), true, null, false));
                 });
@@ -330,7 +344,7 @@ public final class Modals {
                 g.tooltip(List.of(g.itemName(hovered), hovered.id()), ui.mx, ui.my);
             }
             if (filtered.isEmpty()) {
-                g.text("No items match.", x + 4, top + 6, th.color("text_muted"), 0);
+                g.text(Tr.t("No items match."), x + 4, top + 6, th.color("text_muted"), 0);
             }
         }
 
@@ -400,7 +414,7 @@ public final class Modals {
     /** Team members, invitations and actions. */
     public static final class TeamPanel extends Modal {
         public TeamPanel() {
-            super("Team", 270, 230);
+            super(Tr.t("Team"), 270, 230);
         }
 
         @Override
@@ -410,30 +424,30 @@ public final class Modals {
             JsonObject team = b.st.team;
             boolean solo = Json.bool(team, "solo", true);
             boolean owner = Json.str(team, "owner", "").equals(b.st.self.toString());
-            y = ui.paragraph(solo ? "Solo" : "Team: " + Json.str(team, "name", "?"), x, y, w, th.color("text"), Gfx.BOLD) + 3;
+            y = ui.paragraph(solo ? Tr.t("Solo") : Tr.t("Team: %s", Json.str(team, "name", "?")), x, y, w, th.color("text"), Gfx.BOLD) + 3;
             for (JsonElement e : Json.arr(team, "members")) {
                 JsonObject m = e.getAsJsonObject();
                 String name = Json.str(m, "name", "?");
                 boolean isOwner = Json.str(m, "uuid", "").equals(Json.str(team, "owner", ""));
                 g.text(ui.fit(name + (isOwner && !solo ? " (owner)" : ""), w - 40, 0), x + 4, y + 2, th.color("text"), 0);
                 if (owner && !solo && !isOwner) {
-                    ui.button("Kick", x + w - 36, y - 1, 36, 13, true, () -> b.st.teamAction("kick", name));
+                    ui.button(Tr.t("Kick"), x + w - 36, y - 1, 36, 13, true, () -> b.st.teamAction("kick", name));
                 }
                 y += 14;
             }
             y += 6;
             if (solo) {
-                ui.button("Create team...", x, y, w, 16, true, () -> b.open(new Prompt("Team name", "", false, n -> b.st.teamAction("create", n))));
+                ui.button(Tr.t("Create team..."), x, y, w, 16, true, () -> b.open(new Prompt(Tr.t("Team name"), "", false, n -> b.st.teamAction("create", n))));
                 y += 22;
             } else {
                 if (owner) {
-                    ui.button("Invite player...", x, y, w, 16, true, () -> b.open(new Prompt("Player name", "", false, n -> b.st.teamAction("invite", n))));
+                    ui.button(Tr.t("Invite player..."), x, y, w, 16, true, () -> b.open(new Prompt(Tr.t("Player name"), "", false, n -> b.st.teamAction("invite", n))));
                     y += 20;
-                    ui.button("Disband team", x, y, w, 16, true, () -> b.open(new Confirm("Disband the team?", "",
+                    ui.button(Tr.t("Disband team"), x, y, w, 16, true, () -> b.open(new Confirm(Tr.t("Disband the team?"), "",
                             () -> b.st.teamAction("disband", ""))));
                     y += 20;
                 }
-                ui.button("Leave team", x, y, w, 16, true, () -> b.open(new Confirm("Leave the team?", "",
+                ui.button(Tr.t("Leave team"), x, y, w, 16, true, () -> b.open(new Confirm(Tr.t("Leave the team?"), "",
                         () -> b.st.teamAction("leave", ""))));
                 y += 22;
             }
@@ -442,13 +456,13 @@ public final class Modals {
                 invites.add(e.getAsJsonObject());
             }
             if (!invites.isEmpty() && solo) {
-                g.text("Invitations", x, y, th.color("accent"), Gfx.BOLD);
+                g.text(Tr.t("Invitations"), x, y, th.color("accent"), Gfx.BOLD);
                 y += 13;
                 for (JsonObject inv : invites) {
                     String id = Json.str(inv, "id", "");
                     String name = Json.str(inv, "name", "?");
                     g.text(ui.fit(name, w - 50, 0), x + 4, y + 3, th.color("text"), 0);
-                    ui.button("Join", x + w - 44, y, 44, 14, true, () -> b.st.teamAction("join", id));
+                    ui.button(Tr.t("Join"), x + w - 44, y, 44, 14, true, () -> b.st.teamAction("join", id));
                     y += 17;
                 }
             }
@@ -459,7 +473,7 @@ public final class Modals {
 
     public static final class ThemePick extends Modal {
         public ThemePick() {
-            super("Themes", 250, 190);
+            super(Tr.t("Themes"), 250, 190);
         }
 
         @Override
@@ -480,7 +494,7 @@ public final class Modals {
                 y += 27;
             }
             y += 4;
-            ui.toggle("HUD tracker", x, y, w, 15, b.st.hud, () -> {
+            ui.toggle(Tr.t("HUD tracker"), x, y, w, 15, b.st.hud, () -> {
                 b.st.hud = !b.st.hud;
                 b.st.saveSettings();
             });
@@ -494,9 +508,10 @@ public final class Modals {
         private final String chapterId;
         private final TextEditor name = new TextEditor(false);
         private final TextEditor group = new TextEditor(false);
+        private final TextEditor background = new TextEditor(false);
 
         public ChapterEdit(String chapterId) {
-            super("Edit chapter", 250, 190);
+            super(Tr.t("Edit chapter"), 250, 228);
             this.chapterId = chapterId;
         }
 
@@ -505,10 +520,7 @@ public final class Modals {
             if (c == null) {
                 return;
             }
-            Chapter copy = new Chapter(c.id);
-            copy.title = c.title;
-            copy.icon = c.icon;
-            copy.group = c.group;
+            Chapter copy = c.headerCopy();
             change.accept(copy);
             b.st.edit(EditOps.putChapter(copy, null));
         }
@@ -528,6 +540,20 @@ public final class Modals {
             if (!group.focused && !group.text().equals(c.group)) {
                 group.set(c.group);
             }
+            if (!background.focused && !background.text().equals(c.background)) {
+                background.set(c.background);
+            }
+            background.onCommit = v -> {
+                String texture = v.trim();
+                if (texture.equals(c.background)) {
+                    return;
+                }
+                if (!texture.isEmpty() && !Picture.validTexture(texture)) {
+                    b.say(Tr.t("Not a texture path: %s", texture), true);
+                    return;
+                }
+                send(b, copy -> copy.background = texture);
+            };
             name.onCommit = v -> {
                 if (!v.isBlank() && !v.equals(c.title)) {
                     send(b, copy -> copy.title = v.trim());
@@ -538,11 +564,12 @@ public final class Modals {
                     send(b, copy -> copy.group = v.trim());
                 }
             };
-            g.text("Title", x, y, th.color("text_muted"), 0);
+            g.text(Tr.t("Title"), x, y, th.color("text_muted"), 0);
             th.draw(g, "slot", x, y + 10, w - 26, 16);
             name.draw(g, x, y + 10, w - 26, 16, th.color("text"), th.color("text_muted"), ui.now);
             ui.zone(x, y + 10, w - 26, 16, bt -> {
                 group.blur();
+                background.blur();
                 name.focus();
                 name.click(g, ui.mx - x, 0);
             }, null);
@@ -550,22 +577,56 @@ public final class Modals {
             g.item(c.icon, x + w - 20, y + 10, 16);
             ui.zone(x + w - 22, y + 8, 20, 20, bt -> b.open(new ItemPick(c.icon, false, spec -> send(b, copy -> copy.icon = spec.withCount(1)))), null);
             y += 32;
-            g.text(ui.fit("Group", w, 0), x, y, th.color("text_muted"), 0);
-            th.draw(g, "slot", x, y + 10, w, 16);
-            group.draw(g, x, y + 10, w, 16, th.color("text"), th.color("text_muted"), ui.now);
-            ui.zone(x, y + 10, w, 16, bt -> {
+            int half = w / 2 - 2;
+            int right = x + w - half;
+            int boxY = y + 10;
+            g.text(Tr.t("Group"), x, y, th.color("text_muted"), 0);
+            th.draw(g, "slot", x, boxY, half, 16);
+            group.draw(g, x, boxY, half, 16, th.color("text"), th.color("text_muted"), ui.now);
+            ui.zone(x, boxY, half, 16, bt -> {
                 name.blur();
+                background.blur();
                 group.focus();
                 group.click(g, ui.mx - x, 0);
             }, null);
+            g.text(Tr.t("Background"), right, y, th.color("text_muted"), 0);
+            th.draw(g, "slot", right, boxY, half, 16);
+            background.draw(g, right, boxY, half, 16, th.color("text"), th.color("text_muted"), ui.now);
+            ui.zone(right, boxY, half, 16, bt -> {
+                name.blur();
+                group.blur();
+                background.focus();
+                background.click(g, ui.mx - right, 0);
+            }, null);
+            y += 32;
+            g.text(Tr.t("Lines"), x, y, th.color("text_muted"), 0);
+            int third = (w - 4) / 3;
+            for (int i = 0; i < LinePath.STYLES.size(); i++) {
+                String style = LinePath.STYLES.get(i);
+                ui.toggle(Character.toUpperCase(style.charAt(0)) + style.substring(1), x + i * (third + 2), y + 10, third, 16,
+                        LinePath.style(c.lines).equals(style), () -> send(b, copy -> copy.lines = style));
+            }
             y += 34;
+            g.text(Tr.t("Line color"), x, y, th.color("text_muted"), 0);
+            b.lineColors(c.lineColor, x, y + 10, hex -> send(b, copy -> copy.lineColor = hex));
+            y += 32;
+            g.text(Tr.t("Shape"), x, y + 4, th.color("text_muted"), 0);
+            for (int i = 0; i < NodeShape.ALL.size(); i++) {
+                String shape = NodeShape.ALL.get(i);
+                int sx = x + 40 + i * 20;
+                boolean on = shape.equals(c.shape.isEmpty() ? NodeShape.TILE : c.shape);
+                if (QuestPanel.shapeButton(ui, shape, sx, y, on, TaskText.pretty(shape))) {
+                    ui.zone(sx, y, 16, 16, bt -> send(b, copy -> copy.shape = shape.equals(NodeShape.TILE) ? "" : shape), null);
+                }
+            }
+            y += 22;
             int idx = b.st.book.chapters.indexOf(c);
-            ui.button("Move up", x, y, w / 2 - 2, 16, idx > 0, () -> b.st.edit(EditOps.moveChapter(chapterId, idx - 1)));
-            ui.button("Move down", x + w / 2 + 2, y, w / 2 - 2, 16, idx < b.st.book.chapters.size() - 1,
+            ui.button(Tr.t("Move up"), x, y, w / 2 - 2, 16, idx > 0, () -> b.st.edit(EditOps.moveChapter(chapterId, idx - 1)));
+            ui.button(Tr.t("Move down"), x + w / 2 + 2, y, w / 2 - 2, 16, idx < b.st.book.chapters.size() - 1,
                     () -> b.st.edit(EditOps.moveChapter(chapterId, idx + 1)));
             y += 22;
-            ui.button("Delete chapter", x, y, w, 16, true, () -> b.open(new Confirm("Delete \"" + c.title + "\"?",
-                    "Its " + c.quests.size() + " quests go too. Undo brings them back.", () -> {
+            ui.button(Tr.t("Delete chapter"), x, y, w, 16, true, () -> b.open(new Confirm(Tr.t("Delete \"%s\"?", c.title),
+                    Tr.t("Its %s quests go too. Undo brings them back.", c.quests.size()), () -> {
                         b.st.edit(EditOps.removeChapter(chapterId));
                         b.chapterId = "";
                     })));
@@ -576,18 +637,131 @@ public final class Modals {
             if (key == Keys.ESCAPE) {
                 name.blur();
                 group.blur();
+                background.blur();
                 return false;
             }
-            TextEditor ed = group.focused ? group : name;
-            if (!name.focused && !group.focused) {
-                name.focus();
+            TextEditor ed = editor();
+            if (!ed.focused) {
+                ed.focus();
             }
             return ed.keyPressed(key, mods, g);
         }
 
         @Override
         boolean chr(char c) {
-            return (group.focused ? group : name).charTyped(c);
+            return editor().charTyped(c);
+        }
+
+        private TextEditor editor() {
+            return group.focused ? group : background.focused ? background : name;
+        }
+    }
+
+    // ---------------------------------------------------------------
+
+    /** One picture of a chapter: its texture, size and place in the drawing order. */
+    public static final class ImageEdit extends Modal {
+        private final String chapterId;
+        private int index;
+        private final TextEditor texture = new TextEditor(false);
+
+        public ImageEdit(String chapterId, int index) {
+            super(Tr.t("Edit image"), 250, 150);
+            this.chapterId = chapterId;
+            this.index = index;
+        }
+
+        private void send(BookUi b, Consumer<List<Picture>> change) {
+            Chapter c = b.st.book.chapter(chapterId);
+            if (c == null || index >= c.images.size()) {
+                return;
+            }
+            Chapter copy = c.headerCopy();
+            change.accept(copy.images);
+            b.st.edit(EditOps.putChapter(copy, null));
+        }
+
+        private void size(BookUi b, double dw, double dh) {
+            send(b, list -> {
+                Picture p = list.get(index);
+                p.w = Math.max(0.5, p.w + dw);
+                p.h = Math.max(0.5, p.h + dh);
+            });
+        }
+
+        @Override
+        void content(BookUi b, Ui ui, int x, int y, int w, int h) {
+            Gfx g = ui.g;
+            Theme th = ui.th;
+            Chapter c = b.st.book.chapter(chapterId);
+            if (c == null || index >= c.images.size()) {
+                b.closeModal();
+                return;
+            }
+            Picture p = c.images.get(index);
+            if (!texture.focused && !texture.text().equals(p.texture)) {
+                texture.set(p.texture);
+            }
+            texture.onCommit = v -> {
+                String t = v.trim();
+                if (t.equals(p.texture)) {
+                    return;
+                }
+                if (!Picture.validTexture(t)) {
+                    b.say(Tr.t("Not a texture path: %s", t), true);
+                    return;
+                }
+                send(b, list -> list.get(index).texture = t);
+            };
+            g.text(Tr.t("Texture"), x, y, th.color("text_muted"), 0);
+            th.draw(g, "slot", x, y + 10, w, 16);
+            texture.draw(g, x, y + 10, w, 16, th.color("text"), th.color("text_muted"), ui.now);
+            ui.zone(x, y + 10, w, 16, bt -> {
+                texture.focus();
+                texture.click(g, ui.mx - x, 0);
+            }, null);
+            y += 32;
+            stepper(ui, Tr.t("Width"), p.w, x, y, () -> size(b, -0.5, 0), () -> size(b, 0.5, 0));
+            stepper(ui, Tr.t("Height"), p.h, x + w / 2, y, () -> size(b, 0, -0.5), () -> size(b, 0, 0.5));
+            y += 22;
+            ui.button(Tr.t("Back"), x, y, w / 2 - 2, 16, index > 0, () -> {
+                send(b, list -> java.util.Collections.swap(list, index, index - 1));
+                index--;
+            });
+            ui.button(Tr.t("Forward"), x + w / 2 + 2, y, w / 2 - 2, 16, index < c.images.size() - 1, () -> {
+                send(b, list -> java.util.Collections.swap(list, index, index + 1));
+                index++;
+            });
+            y += 22;
+            ui.button(Tr.t("Delete image"), x, y, w, 16, true, () -> {
+                send(b, list -> list.remove(index));
+                b.closeModal();
+            });
+        }
+
+        private static void stepper(Ui ui, String label, double value, int x, int y, Runnable less, Runnable more) {
+            ui.g.text(label, x, y + 4, ui.color("text_muted"), 0);
+            ui.glyph(Tr.t("Less"), "minus", x + 38, y, 12, 16, less);
+            ui.g.centeredText(value == Math.rint(value) ? String.valueOf((long) value) : String.valueOf(Math.round(value * 100) / 100.0),
+                    x + 65, y + 4, ui.color("text"), 0);
+            ui.glyph(Tr.t("More"), "plus", x + 80, y, 12, 16, more);
+        }
+
+        @Override
+        boolean key(BookUi b, Gfx g, int key, int mods) {
+            if (key == Keys.ESCAPE) {
+                texture.blur();
+                return false;
+            }
+            if (!texture.focused) {
+                return false;
+            }
+            return texture.keyPressed(key, mods, g);
+        }
+
+        @Override
+        boolean chr(char c) {
+            return texture.focused && texture.charTyped(c);
         }
     }
 }

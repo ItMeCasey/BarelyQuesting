@@ -37,6 +37,7 @@ public final class Importer {
         }
         Book book = server.engine().book();
         List<Chapter> chapters;
+        List<com.itmecasey.barelyquesting.core.model.RewardPool> pools = List.of();
         try {
             if (BqImporter.looks(path)) {
                 BqImporter bq = new BqImporter(book);
@@ -48,6 +49,7 @@ public final class Importer {
                 FtbImporter ftb = new FtbImporter(book);
                 ftb.load(path);
                 chapters = ftb.chapters;
+                pools = ftb.pools;
                 r.format = "FTB Quests";
                 r.skipped = ftb.skipped;
             } else {
@@ -58,12 +60,17 @@ public final class Importer {
             r.error = String.valueOf(e.getMessage());
             return r;
         }
-        return apply(server, chapters, r);
+        return apply(server, chapters, pools, r);
     }
 
-    /** Adds converted chapters to the book as a single undoable batch. */
     public static Result apply(QuestServer server, List<Chapter> chapters, Result r) {
+        return apply(server, chapters, List.of(), r);
+    }
+
+    /** Adds converted chapters and reward pools to the book as a single undoable batch. */
+    public static Result apply(QuestServer server, List<Chapter> chapters, List<com.itmecasey.barelyquesting.core.model.RewardPool> pools, Result r) {
         List<JsonObject> ops = new ArrayList<>();
+        pools.forEach(p -> ops.add(EditOps.putPool(p, null)));
         for (Chapter c : chapters) {
             ops.add(EditOps.putChapter(c, null));
         }

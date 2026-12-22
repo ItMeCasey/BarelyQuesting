@@ -33,6 +33,8 @@ public final class ConfigKeys {
                 "Open the book the first time a player joins a world.");
         add("hud_tracker", Side.CLIENT, Type.BOOL, true,
                 "Show the pinned-quest tracker in the corner of the game screen.");
+        add("hud_position", Side.CLIENT, Type.STRING, "0,0",
+                "Where the tracker sits, as \"x,y\" in percent of the screen: 0,0 is the top left corner, 100,100 the bottom right.");
         add("theme", Side.CLIENT, Type.STRING, "",
                 "Id of the book theme, for example barelyquesting:parchment. Empty uses the default theme.");
         addChoice("view", Side.CLIENT, "graph", List.of("graph", "list"),
